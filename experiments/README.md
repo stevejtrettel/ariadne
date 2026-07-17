@@ -1,0 +1,65 @@
+# experiments/
+
+The lab notebook: one numbered file per experiment, kept forever. Where `design/`
+records decisions and `references/` records sources, this folder records **what we
+measured, what we predicted, and what actually happened** — including the failures
+and the wrong predictions, which are often the most valuable entries.
+
+An experiment file follows this template:
+
+```markdown
+# NNN — Title
+
+**Date / device:** (adapter, browser, OS — a number without its device is noise)
+**Code:** (the probe or harness that ran it, at what commit once history exists)
+**Feeds:** (which design doc or decision consumes the result)
+
+## Question
+
+One sentence. If it can't be one sentence, it's several experiments.
+
+## Prediction
+
+Written BEFORE running. What we expect and why. The prediction audit — comparing
+this section to the results — is half the point; an experiment whose outcome
+surprised us teaches more than one that confirmed us.
+
+## Method
+
+Enough detail that the experiment could be re-run and the numbers re-derived,
+including the correctness oracle guarding it.
+
+## Results
+
+The numbers, device-stamped. Tables preferred.
+
+## Findings
+
+What we now believe, each finding labeled with its **evidence tier**:
+
+- _synthetic_ — measured on a toy workload; sets defaults and ranks hypotheses,
+  never permanently rejects a technique;
+- _real-workload_ — measured on the actual renderer; settles the question until
+  conditions change (hardware, workload, scale).
+
+## Follow-ups
+
+What this experiment says should be measured next, and what should be re-measured
+when conditions change.
+```
+
+Rules, inherited from `design/00-plan-shape.md`:
+
+- every experiment has a CPU oracle or equivalent correctness guard — timing
+  numbers from unverified GPU work are worse than no numbers (they look true);
+- output buffers are poisoned before correctness runs (experiment 000's hard
+  lesson: a broken variant "passed" on a previous variant's stale results);
+- GPU error surfacing stays on for every run;
+- conclusions cite shapes and ratios, not absolute milliseconds;
+- synthetic results never say "rejected" — only "default-deferred," with the
+  condition that would reopen them named.
+
+Contents:
+
+- `000-milestone-0-probes.md` — the founding entries (P1–P5c), recorded before
+  this convention existed; summary and pointers into design/02.

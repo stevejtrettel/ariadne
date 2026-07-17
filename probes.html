@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Ariadne — Platform Probes</title>
+    <style>
+      html,
+      body {
+        margin: 0;
+        background: #111;
+        color: #ddd;
+        font-family: ui-monospace, monospace;
+        font-size: 13px;
+      }
+      body {
+        padding: 1.5rem;
+      }
+      h1 {
+        font-size: 1.1rem;
+      }
+      button {
+        margin: 0 0.5rem 0.5rem 0;
+        padding: 0.4rem 0.9rem;
+        background: #2a2a2a;
+        color: #ddd;
+        border: 1px solid #555;
+        border-radius: 4px;
+        cursor: pointer;
+      }
+      button:disabled {
+        opacity: 0.4;
+        cursor: wait;
+      }
+      #results .row {
+        padding: 0.15rem 0;
+        white-space: pre-wrap;
+      }
+      #results .note {
+        padding: 0.3rem 0;
+        color: #8ab;
+      }
+      #capabilities {
+        color: #999;
+        white-space: pre-wrap;
+        margin-bottom: 1rem;
+      }
+      #json {
+        width: 100%;
+        height: 12rem;
+        background: #1a1a1a;
+        color: #bbb;
+        border: 1px solid #444;
+        margin-top: 1rem;
+      }
+    </style>
+  </head>
+  <body>
+    <h1>Ariadne — Platform Probes (design/02)</h1>
+    <div id="capabilities">acquiring device…</div>
+    <div id="buttons"></div>
+    <div id="results"></div>
+    <textarea id="json" readonly placeholder="Run probes, then copy this JSON into design/02's results section."></textarea>
+    <script type="module" src="/src/probes/main.ts"></script>
+  </body>
+</html>

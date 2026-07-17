@@ -18,3 +18,6 @@ Contents:
 - `01-sample-coordinates.md` — the randomness system: how stochastic decisions are
   addressed in primary sample space, the generator, and the API contract. The first
   decision and first build target (Milestone S).
+- `02-platform-probes.md` — Milestone 0: the measurement probes (dispatch overhead,
+  bandwidth curve, queue idiom, megakernel-vs-split) that turn the platform's costs
+  into numbers, plus the WGSL sampling mirror's verification harness.

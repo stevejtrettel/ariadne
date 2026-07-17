@@ -49,6 +49,26 @@ file per topic), and **any implementation copied or adapted from an external sou
 cited at the site** — a comment with the source URL, author, and license where
 relevant — in addition to its `references/` entry.
 
+**Empirical measurement is part of authoring, not an afterthought** (owner-pinned,
+2026-07-17, after milestone 0). Performance-relevant representational decisions are
+made against measured numbers on real hardware, not folklore — and the measurement
+follows the discipline milestone 0 established: every probe carries a **CPU oracle**
+for correctness (plausible timings from silently no-oped GPU work fooled us once;
+only the oracles caught it), GPU error surfacing stays on, results are recorded
+**device-stamped in the decision doc** they feed, and conclusions cite curve shapes
+and ratios rather than absolute milliseconds. Measurements have a shelf life:
+a number taken on a synthetic workload is re-taken when the workload becomes real
+(P5's megakernel-vs-wavefront verdict is explicitly scheduled for re-measurement
+once real materials, termination, and register budgets exist). And measurements
+carry an **evidence tier** (owner-pinned, 2026-07-17): synthetic-probe results set
+defaults and rank hypotheses but never permanently reject a technique — "rejected"
+is a verdict only a real-workload measurement can issue, and even then only until
+conditions change. Experiments are recorded in `experiments/` — one numbered
+lab-notebook entry per experiment, with the prediction written down **before** the
+run so the prediction audit is honest (template in `experiments/README.md`). The
+probe harness (`src/probes/harness/`) is maintained as first-class infrastructure
+for all of this.
+
 Consequences, stated as rules:
 
 - **The first tracer is hand-written WGSL.** Plain, readable shader files, authored and

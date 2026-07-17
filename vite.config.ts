@@ -4,6 +4,12 @@ import { defineConfig } from 'vite';
 export default defineConfig({
   build: {
     target: 'es2022',
+    rollupOptions: {
+      input: {
+        main: 'index.html',
+        probes: 'probes.html',
+      },
+    },
   },
   test: {
     include: ['tests/**/*.test.ts', 'src/**/*.test.ts'],
