@@ -1,9 +1,12 @@
 // Analytic primitives for the milestone-1 slice: spheres and quadrilaterals
 // (the measured Cornell quads are near-planar but not exactly planar, so a
 // quad is intersected as two triangles — exact for the data as given).
-// Segment tracing here is the Euclidean propagator's job written naively; the
-// general propagator vocabulary (docs/overview/03) arrives with milestone 2,
-// and this file is what it will replace.
+//
+// Scope note: intersection here is *traversal* against the Euclidean
+// propagator's straight-line segments. The propagator/traversal division of
+// labor is decision-space question 5, deliberately open; when a non-line
+// propagator arrives (milestone 2), tracing joins the propagator contract
+// (src/propagator/) and this module's role narrows to surface geometry.
 
 import type { Vec3 } from './vec';
 import { add, cross, dot, normalize, scale, sub } from './vec';
@@ -13,11 +16,6 @@ export interface Ray {
   /** Unit length. */
   readonly direction: Vec3;
 }
-
-/** Offset applied along the normal when spawning rays, to escape the surface
- * just intersected. Scene units are mm-scale (box ≈ 550 units); 1e-3 is far
- * above f64 noise and far below any feature size. */
-export const ORIGIN_EPSILON = 1e-3;
 
 export interface SphereGeometry {
   readonly kind: 'sphere';

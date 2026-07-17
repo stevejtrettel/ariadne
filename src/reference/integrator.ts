@@ -5,6 +5,12 @@
 // decision comes from the SampleStream by name; the whole path is a pure
 // function of its SampleKey — the replay invariant, exercised.
 //
+// Segment operations speak the propagator vocabulary (src/propagator/):
+// connecting two vertices is `connect` (set-valued — Euclidean returns one),
+// spawn origins come from `offsetOrigin`, and every area↔solid-angle
+// conversion uses the propagator-supplied Jacobian. The Euclidean occupant
+// makes these look like ceremony; milestone 2 is why they are not.
+//
 // Estimator shape (design/04, Wilkie et al. 2014 eq. 11 specialized to
 // wavelength-independent path sampling): per-lane radiance estimates carry
 // all directional pdf divisions; the caller divides by the wavelength-pdf sum
@@ -12,14 +18,20 @@
 // color. Throughput and pdfs stay separate throughout (the standing
 // invariant); delta events are categorical, never given densities.
 
+import { sampleQuadArea } from '../endpoints/quad-light';
+import type { GeometryHit, Ray } from '../geometry/primitives';
+import { intersect, quadArea } from '../geometry/primitives';
+import type { Vec3 } from '../geometry/vec';
+import { dot, length, negate, scale, sub } from '../geometry/vec';
+import { ORIGIN_EPSILON, euclidean } from '../propagator/euclidean';
 import type { SampleStream } from '../sampling';
 import type { Spectral4 } from '../spectral';
 import { evalSpectral4, maxSpectral4, mulSpectral4, scaleSpectral4, spectral4 } from '../spectral';
-import type { GeometryHit, Ray } from './geometry';
-import { ORIGIN_EPSILON, intersect, quadArea } from './geometry';
 import type { Primitive, Scene } from './scene';
-import type { Vec3 } from './vec';
-import { add, dot, length, negate, normalize, scale, sub } from './vec';
+
+/** The slice's propagator. Milestone 2 threads this through as a parameter;
+ * for now the reference binds the only occupant. */
+const propagator = euclidean;
 
 /** Russian roulette starts after this many bounces (a variance/cost choice,
  * not an invariant; Laine et al. start at 8, pbrt varies — 3 suits the small
@@ -47,6 +59,10 @@ export function intersectScene(scene: Scene, ray: Ray, tMin = ORIGIN_EPSILON): S
   return closest;
 }
 
+/** Is the segment from `from` (already offset) to `to` blocked by anything
+ * but `ignore`? Visibility is segment tracing — it joins the propagator
+ * contract alongside tracing when the traversal question is taken up
+ * (decision-space 5); until then it is Euclidean-inline traversal machinery. */
 function occluded(scene: Scene, from: Vec3, to: Vec3, ignore: Primitive): boolean {
   const span = sub(to, from);
   const distance = length(span);
@@ -57,49 +73,6 @@ function occluded(scene: Scene, from: Vec3, to: Vec3, ignore: Primitive): boolea
     if (hit && hit.t < distance - ORIGIN_EPSILON) return true;
   }
   return false;
-}
-
-/** Uniform-by-area sample of the scene's quad light. Density reported in
- * area measure — the conversion to solid angle (a measure conversion, with
- * its distance²/cosθ Jacobian) happens at the call site that needs it. */
-function sampleLight(
-  scene: Scene,
-  u: readonly [number, number],
-): { point: Vec3; normal: Vec3; pdfArea: number; primitive: Primitive } {
-  const primitive = scene.primitives[scene.lightIndex]!;
-  const geometry = primitive.geometry;
-  if (geometry.kind !== 'quad') throw new Error('the slice light must be a quad');
-  const [v0, v1, v2, v3] = geometry.vertices;
-  // Uniform over the quad: pick a triangle by area, then a uniform point via
-  // the √ barycentric map.
-  const e1 = sub(v1, v0);
-  const e2 = sub(v2, v0);
-  const e3 = sub(v3, v0);
-  const area1 = 0.5 * length(crossOf(e1, e2));
-  const area2 = 0.5 * length(crossOf(e2, e3));
-  const total = area1 + area2;
-  let u1 = u[0];
-  const u2 = u[1];
-  let a: Vec3, b: Vec3, c: Vec3;
-  if (u1 * total < area1) {
-    u1 = (u1 * total) / area1;
-    [a, b, c] = [v0, v1, v2];
-  } else {
-    u1 = (u1 * total - area1) / area2;
-    [a, b, c] = [v0, v2, v3];
-  }
-  const su = Math.sqrt(u1);
-  const point = add(add(scale(a, 1 - su), scale(b, su * (1 - u2))), scale(c, su * u2));
-  const normal = normalize(crossOf(sub(b, a), sub(c, a)));
-  return { point, normal, pdfArea: 1 / total, primitive };
-}
-
-function crossOf(a: Vec3, b: Vec3): Vec3 {
-  return {
-    x: a.y * b.z - a.z * b.y,
-    y: a.z * b.x - a.x * b.z,
-    z: a.x * b.y - a.y * b.x,
-  };
 }
 
 /** Emitted radiance toward `toward` (front face only — one-sided emitter). */
@@ -145,42 +118,55 @@ export function tracePath(
       let weight = 1;
       if (!prevWasDelta) {
         // The light sampler's density for this direction: area pdf converted
-        // to solid angle at the previous vertex (Jacobian dist²/cosθ_light).
+        // to solid angle at the previous vertex, via the propagator's
+        // measure-conversion Jacobian for the connecting segment.
         const geometry = hit.primitive.geometry;
         const area = geometry.kind === 'quad' ? quadArea(geometry) : 0;
-        const distance = length(sub(hit.position, prevVertex));
-        const cosLight = dot(hit.normal, wo);
-        const pdfLightSolidAngle = (1 / area) * ((distance * distance) / cosLight);
-        weight = powerHeuristic(prevBsdfPdf, pdfLightSolidAngle);
+        const [connection] = propagator.connect(prevVertex, hit.position);
+        if (connection !== undefined) {
+          const cosLight = dot(hit.normal, wo);
+          const pdfLightSolidAngle = (1 / area) * connection.areaToSolidAngle(cosLight);
+          weight = powerHeuristic(prevBsdfPdf, pdfLightSolidAngle);
+        }
       }
       radiance = addSpectral(radiance, scaleSpectral4(mulSpectral4(throughput, le), weight));
     }
 
     const material = hit.primitive.material;
 
-    // --- Next event estimation (only meaningful for continuous materials;
-    // `evaluate` returning null is the delta mark doing its job).
-    const lightSample = sampleLight(scene, stream.lightPoint(bounce));
-    const toLight = sub(lightSample.point, hit.position);
-    const distance = length(toLight);
-    const wi = scale(toLight, 1 / distance);
-    const evaluation = material.evaluate(wo, wi, hit.normal, lambdas);
-    const cosLight = dot(lightSample.normal, negate(wi));
-    if (evaluation !== null && cosLight > 0) {
-      const shadowOrigin = add(hit.position, scale(hit.normal, ORIGIN_EPSILON));
-      if (!occluded(scene, shadowOrigin, lightSample.point, lightSample.primitive)) {
-        const le2 = emitted(lightSample.primitive, lightSample.normal, negate(wi), lambdas);
-        // Measure conversion, area → solid angle at the shading point.
-        const pdfSolidAngle = lightSample.pdfArea * ((distance * distance) / cosLight);
-        const weight = powerHeuristic(pdfSolidAngle, evaluation.pdf);
-        const cosSurface = dot(wi, hit.normal);
-        radiance = addSpectral(
-          radiance,
-          scaleSpectral4(
-            mulSpectral4(mulSpectral4(throughput, evaluation.f), le2),
-            (weight * cosSurface) / pdfSolidAngle,
-          ),
-        );
+    // --- Next event estimation: sample the light in area measure, ask the
+    // propagator for the connecting segment, convert measures, test
+    // visibility. (Only meaningful for continuous materials; `evaluate`
+    // returning null is the delta mark doing its job.)
+    const lightPrimitive = scene.primitives[scene.lightIndex]!;
+    if (lightPrimitive.geometry.kind !== 'quad') throw new Error('the slice light must be a quad');
+    const lightSample = sampleQuadArea(lightPrimitive.geometry, stream.lightPoint(bounce));
+    const [connection] = propagator.connect(hit.position, lightSample.point);
+    if (connection !== undefined) {
+      const wi = connection.direction;
+      const evaluation = material.evaluate(wo, wi, hit.normal, lambdas);
+      const cosLight = dot(lightSample.normal, negate(connection.arrivalDirection));
+      if (evaluation !== null && cosLight > 0) {
+        const shadowOrigin = propagator.offsetOrigin(hit.position, hit.normal);
+        if (!occluded(scene, shadowOrigin, lightSample.point, lightPrimitive)) {
+          const le2 = emitted(
+            lightPrimitive,
+            lightSample.normal,
+            negate(connection.arrivalDirection),
+            lambdas,
+          );
+          // Measure conversion, area → solid angle at the shading point.
+          const pdfSolidAngle = lightSample.pdfArea * connection.areaToSolidAngle(cosLight);
+          const weight = powerHeuristic(pdfSolidAngle, evaluation.pdf);
+          const cosSurface = dot(wi, hit.normal);
+          radiance = addSpectral(
+            radiance,
+            scaleSpectral4(
+              mulSpectral4(mulSpectral4(throughput, evaluation.f), le2),
+              (weight * cosSurface) / pdfSolidAngle,
+            ),
+          );
+        }
       }
     }
 
@@ -202,7 +188,7 @@ export function tracePath(
     }
     prevVertex = hit.position;
     ray = {
-      origin: add(hit.position, scale(hit.normal, ORIGIN_EPSILON)),
+      origin: propagator.offsetOrigin(hit.position, hit.normal),
       direction: bsdfSample.direction,
     };
 

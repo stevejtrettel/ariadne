@@ -6,8 +6,8 @@
 
 import type { Spectral4, Spectrum } from '../spectral';
 import { evalSpectral4 } from '../spectral';
-import type { Vec3 } from './vec';
-import { add, dot, orthonormalBasis, reflect, scale } from './vec';
+import type { Vec3 } from '../geometry/vec';
+import { add, dot, orthonormalBasis, reflect, scale } from '../geometry/vec';
 
 export type BsdfSample =
   | {

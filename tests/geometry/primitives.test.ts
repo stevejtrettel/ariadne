@@ -2,7 +2,7 @@
 // miss, tMin), quads (hit, edge behavior, the measured non-planar Cornell
 // left wall), and area computation.
 import { describe, expect, it } from 'vitest';
-import { intersect, quadArea, vec3, type QuadGeometry } from '../../src/reference';
+import { intersect, quadArea, vec3, type QuadGeometry } from '../../src/geometry';
 
 const unitZ = vec3(0, 0, 1);
 

@@ -4,10 +4,21 @@
 // data (direction +z, up +y) puts world −x on screen right — matching the
 // published photographs (green wall right, red wall left).
 
-import type { PinholeCameraSpec } from './scene';
-import type { Ray } from './geometry';
-import type { Vec3 } from './vec';
-import { add, cross, normalize, scale } from './vec';
+import type { Ray } from '../geometry/primitives';
+import type { Vec3 } from '../geometry/vec';
+import { add, cross, normalize, scale } from '../geometry/vec';
+
+/** The published Cornell camera parameterization: pinhole, physical film
+ * size at focal distance. A delta endpoint in both position and direction —
+ * the estimator treats the first hit like a hit after a specular bounce. */
+export interface PinholeCameraSpec {
+  readonly position: Vec3;
+  readonly direction: Vec3;
+  readonly up: Vec3;
+  readonly focalLength: number;
+  readonly filmWidth: number;
+  readonly filmHeight: number;
+}
 
 export class PinholeCamera {
   private readonly right: Vec3;

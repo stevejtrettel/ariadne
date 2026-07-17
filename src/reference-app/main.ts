@@ -12,15 +12,8 @@ import lightEmissionCsv from '../../data/cornell-box/light-emission.csv?raw';
 import reflectanceCsv from '../../data/cornell-box/reflectance.csv?raw';
 import cieCsv from '../../data/cie/CIE_xyz_1931_2deg.csv?raw';
 
-import {
-  Film,
-  PinholeCamera,
-  buildBallOnPlane,
-  buildCornellBox,
-  renderSample,
-  type PinholeCameraSpec,
-  type Scene,
-} from '../reference';
+import { PinholeCamera, type PinholeCameraSpec } from '../endpoints';
+import { Film, buildBallOnPlane, buildCornellBox, renderSample, type Scene } from '../reference';
 import { parseCieCsv } from '../spectral';
 
 const SIZE = 256;

@@ -11,11 +11,12 @@
 
 import type { Spectrum } from '../spectral';
 import { ConstantSpectrum, parseSpectraCsv } from '../spectral';
-import type { Geometry, QuadGeometry } from './geometry';
-import type { Material } from './materials';
-import { Lambertian, Mirror } from './materials';
-import type { Vec3 } from './vec';
-import { vec3 } from './vec';
+import type { PinholeCameraSpec } from '../endpoints/camera';
+import type { Geometry, QuadGeometry } from '../geometry/primitives';
+import type { Material } from '../materials/bsdf';
+import { Lambertian, Mirror } from '../materials/bsdf';
+import type { Vec3 } from '../geometry/vec';
+import { vec3 } from '../geometry/vec';
 
 export interface Primitive {
   readonly geometry: Geometry;
@@ -30,15 +31,6 @@ export interface Scene {
    * quad emitter). One light means light selection is deterministic; the
    * LightSelect axis stays addressed but unconsumed. */
   readonly lightIndex: number;
-}
-
-export interface PinholeCameraSpec {
-  readonly position: Vec3;
-  readonly direction: Vec3;
-  readonly up: Vec3;
-  readonly focalLength: number;
-  readonly filmWidth: number;
-  readonly filmHeight: number;
 }
 
 export interface CornellData {

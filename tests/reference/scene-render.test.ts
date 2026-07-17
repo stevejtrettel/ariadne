@@ -4,9 +4,9 @@
 // milestone-1 configurations.
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
+import { PinholeCamera } from '../../src/endpoints';
 import { parseCieCsv } from '../../src/spectral';
 import {
-  PinholeCamera,
   buildBallOnPlane,
   buildCornellBox,
   intersectScene,

@@ -7,7 +7,9 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { HashProvider, SampleStream } from '../../src/sampling';
 import { ConstantSpectrum, parseSpectraCsv, pathWavelengths } from '../../src/spectral';
-import { Lambertian, tracePath, vec3, type Primitive, type Scene } from '../../src/reference';
+import { vec3 } from '../../src/geometry';
+import { Lambertian } from '../../src/materials';
+import { tracePath, type Primitive, type Scene } from '../../src/reference';
 
 const reflectanceCsv = readFileSync('data/cornell-box/reflectance.csv', 'utf8');
 const white = parseSpectraCsv(reflectanceCsv).get('white')!;

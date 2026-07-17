@@ -12,10 +12,11 @@ import {
   xyzContribution,
   type CieObserver,
 } from '../spectral';
-import { PinholeCamera } from './camera';
+import { PinholeCamera } from '../endpoints/camera';
 import { Film } from './film';
 import { tracePath } from './integrator';
-import type { Scene, PinholeCameraSpec } from './scene';
+import type { PinholeCameraSpec } from '../endpoints/camera';
+import type { Scene } from './scene';
 
 export interface RenderOptions {
   readonly width: number;
