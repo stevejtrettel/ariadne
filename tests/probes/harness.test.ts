@@ -39,7 +39,12 @@ describe('sampling.wgsl mirror', () => {
   });
 
   it('exposes the functions the probes and future kernels compose', () => {
-    for (const fn of ['fn pcg4d(', 'fn unit_from_u32(', 'fn sample_seed_mix(', 'fn sample_value(']) {
+    for (const fn of [
+      'fn pcg4d(',
+      'fn unit_from_u32(',
+      'fn sample_seed_mix(',
+      'fn sample_value(',
+    ]) {
       expect(samplingWgsl).toContain(fn);
     }
   });

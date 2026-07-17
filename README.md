@@ -16,10 +16,16 @@ npm install
 npm run dev        # dev server with hot reload
 npm test           # run tests once
 npm run test:watch # run tests on change
+npm run render:ref # CPU reference → out/*.ppm (args: -- <size> <spp>)
 npm run typecheck  # tsc, no emit
 npm run lint       # eslint
 npm run format     # prettier, writes in place
 npm run build      # typecheck + production bundle in dist/
 ```
+
+The dev server serves three pages: `/` (the renderer, WebGPU), `/probes.html`
+(the platform probes of design/02, WebGPU), and `/reference.html` (the CPU
+reference tracer rendering progressively in the browser — plain TypeScript, no
+WebGPU required).
 
 Shaders live in `.wgsl` files and are imported into TypeScript as strings via Vite's `?raw` suffix.

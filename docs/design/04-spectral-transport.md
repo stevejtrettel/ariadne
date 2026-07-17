@@ -1,8 +1,7 @@
 # 04 — Spectral Transport: hero wavelengths
 
-**Status:** Proposed (drafted 2026-07-17 from the milestone-1 planning conversation;
-awaiting owner review. 03 is reserved for the wavefront decomposition decision from
-the same conversation, drafted separately.)
+**Status:** Accepted (owner approval 2026-07-17; open constants remain
+compile-time-cheap to revise, per the standing convention.)
 
 The transport-model document committed Ariadne to spectral-first transport with RGB
 as a degenerate case; the plan committed milestone 1 to hero-wavelength transport.

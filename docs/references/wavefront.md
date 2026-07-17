@@ -80,7 +80,7 @@ re-read in depth for `docs/design/03-wavefront-decomposition.md` (2026-07-17).
   The per-path state roster, read for design/05. ~200–250 B/path (production-fat:
   eight u16 bounce counters, guiding/denoising/pass weights, ray differentials,
   MNEE state). The fields that matter for our record argument: **`float
-  mis_ray_pdf` — "PDF of BSDF sampling at the last scatter point" — scalar MIS
+mis_ray_pdf` — "PDF of BSDF sampling at the last scatter point" — scalar MIS
   pdf state in a production hot record**; `uint16_t rng_offset` (dimension
   offset — sampler state we carry in zero bytes via bounce-derived addressing);
   and the isect struct stores `t, u, v, prim, object` — **hit distance plus

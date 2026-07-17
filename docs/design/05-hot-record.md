@@ -1,8 +1,8 @@
 # 05 — The Hot Record: what a path carries between stages
 
-**Status:** Proposed (drafted 2026-07-17 from the milestone-1 planning conversation;
-awaiting owner review. Layout — AoS vs chunked hybrid — is deliberately left to
-experiment 002; this document fixes the fields, their types, and the arguments.)
+**Status:** Accepted (owner approval 2026-07-17; layout — AoS vs chunked hybrid —
+is deliberately left to experiment 002; this document fixes the fields, their
+types, and the arguments.)
 
 The plan named the opening position (design/00, open question 2): identity,
 position, direction, throughput, previous pdf, and flags ride; **everything else
@@ -108,12 +108,12 @@ a future our seam ladder already prices.
 **1. The ray record — 64 B, four `vec4f`s** (the platform's alignment discipline:
 every `vec3` donates its fourth lane to a scalar):
 
-| lane group | fields | bytes | argument |
-| --- | --- | --- | --- |
-| vec4 #1 | `position.xyz` + `prevBsdfPdf` | 16 | prefix state, unreconstructible without re-tracing; doubles as previous-vertex context for MIS measure conversion. Scalar pdf: see below |
-| vec4 #2 | `direction.xyz` + `bounceFlags` (u16 bounce ∣ u16 flags, bitcast) | 16 | prefix state; bounce is the addressing key; flags: `PREV_WAS_DELTA`, `SECONDARIES_TERMINATED` (reserved, design/04), 14 bits spare |
-| vec4 #3 | `throughput[4]` | 16 | the running spectral product (design/04); lanes are sensor-frame labels |
-| vec4 #4 | `pixel` (u32) + `sampleIndex` (u32) + 2 × reserved | 16 | identity = the key to all randomness and the film address; reserved lanes are the hit record's home and the headroom's named location |
+| lane group | fields                                                            | bytes | argument                                                                                                                                 |
+| ---------- | ----------------------------------------------------------------- | ----- | ---------------------------------------------------------------------------------------------------------------------------------------- |
+| vec4 #1    | `position.xyz` + `prevBsdfPdf`                                    | 16    | prefix state, unreconstructible without re-tracing; doubles as previous-vertex context for MIS measure conversion. Scalar pdf: see below |
+| vec4 #2    | `direction.xyz` + `bounceFlags` (u16 bounce ∣ u16 flags, bitcast) | 16    | prefix state; bounce is the addressing key; flags: `PREV_WAS_DELTA`, `SECONDARIES_TERMINATED` (reserved, design/04), 14 bits spare       |
+| vec4 #3    | `throughput[4]`                                                   | 16    | the running spectral product (design/04); lanes are sensor-frame labels                                                                  |
+| vec4 #4    | `pixel` (u32) + `sampleIndex` (u32) + 2 × reserved                | 16    | identity = the key to all randomness and the film address; reserved lanes are the hit record's home and the headroom's named location    |
 
 **2. The hit record** = the ray record with the reserved lanes occupied:
 `t` (f32) and `primId` (u32). Hit point and normal are reconstructed in shade

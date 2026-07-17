@@ -1,9 +1,8 @@
 # 03 — Wavefront Decomposition: stages, queues, and the seam ladder
 
-**Status:** Proposed (drafted 2026-07-17 from the milestone-1 planning conversation;
-awaiting owner review. The physical decomposition default is deliberately left to
-experiment 001 on the real slice — this document fixes the candidates, the queue
-idiom, the framing, and the seam ladder.)
+**Status:** Accepted (owner approval 2026-07-17; the physical decomposition
+default is deliberately left to experiment 001 on the real slice — this document
+fixes the candidates, the queue idiom, the framing, and the seam ladder.)
 
 The identity document committed Ariadne to wavefront-native execution; milestone 0
 measured what stage boundaries cost on this platform and found the split tax bounded
@@ -163,19 +162,19 @@ owner per pixel-sample).
 named condition that would materialize it. This table is maintained — new seams
 are added as subsystems arrive, and a seam's promotion cites its trigger:
 
-| seam                                | status in milestone 1                 | materialization trigger                                                                                             |
-| ----------------------------------- | ------------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
-| raygen / bounce loop                | separate kernel (runs once per wave)  | — (already physical; Laine found compact new-path execution pays even on GPU-cheap raygen)                          |
-| intersect / shade                   | experiment 001 decides (R1 vs R2)     | if fused: BVH arrival (traversal-shaped code + register relief — Laine's single-material 36%)                        |
-| shade / shadow-visibility + splat   | function seam inside shade            | BVH (expensive traversal batching), media (transmittance estimation), or queue-fed sort-then-reduce film (envelope)  |
-| shade / per-material typed queues   | function seam + material tag (R2t)    | material census with expensive or register-heavy evaluators; re-measure per Laine's two factors                      |
-| light sampling / shade              | fused (Laine: split "easy" if needed) | complex emitters: many lights, portals, expensive emission distributions                                             |
-| miss / emissive-hit handling        | fused into shade                      | environment maps or many-light emission handling worth batching (pbrt separates both)                                |
-| media sampling stage                | absent                                | participating media milestone (pbrt orders it before escape/emission to batch through-media rays)                    |
-| sort / compaction utility stage     | absent (compaction by construction)   | only if typed queues stop sufficing at scale (Cycles' shader-sort is the model)                                      |
-| path regeneration / persistent pool | absent (per-wave fixed loop)          | occupancy rot in progressive rendering with deep paths (Laine regenerates in place; interacts with sample addressing) |
-| dispersion collapse (design/04)     | code seam, flag bit reserved          | first dispersive material (not a kernel boundary; listed so the ladder is the one place seams live)                  |
-| spectral running-pdf state (design/05) | absent — scalar prev-pdf is exact     | media with spectral extinction, or fluorescence: path pdfs become per-wavelength history products; ride pbrt-style rescaled ratios (+16–32 B, priced by P4; rescaling is f32-underflow protection, not convenience) |
+| seam                                      | status in milestone 1                                          | materialization trigger                                                                                                                                                                                              |
+| ----------------------------------------- | -------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| raygen / bounce loop                      | separate kernel (runs once per wave)                           | — (already physical; Laine found compact new-path execution pays even on GPU-cheap raygen)                                                                                                                           |
+| intersect / shade                         | experiment 001 decides (R1 vs R2)                              | if fused: BVH arrival (traversal-shaped code + register relief — Laine's single-material 36%)                                                                                                                        |
+| shade / shadow-visibility + splat         | function seam inside shade                                     | BVH (expensive traversal batching), media (transmittance estimation), or queue-fed sort-then-reduce film (envelope)                                                                                                  |
+| shade / per-material typed queues         | function seam + material tag (R2t)                             | material census with expensive or register-heavy evaluators; re-measure per Laine's two factors                                                                                                                      |
+| light sampling / shade                    | fused (Laine: split "easy" if needed)                          | complex emitters: many lights, portals, expensive emission distributions                                                                                                                                             |
+| miss / emissive-hit handling              | fused into shade                                               | environment maps or many-light emission handling worth batching (pbrt separates both)                                                                                                                                |
+| media sampling stage                      | absent                                                         | participating media milestone (pbrt orders it before escape/emission to batch through-media rays)                                                                                                                    |
+| sort / compaction utility stage           | absent (compaction by construction)                            | only if typed queues stop sufficing at scale (Cycles' shader-sort is the model)                                                                                                                                      |
+| path regeneration / persistent pool       | absent (per-wave fixed loop)                                   | occupancy rot in progressive rendering with deep paths (Laine regenerates in place; interacts with sample addressing)                                                                                                |
+| dispersion collapse (design/04)           | code seam, flag bit reserved                                   | first dispersive material (not a kernel boundary; listed so the ladder is the one place seams live)                                                                                                                  |
+| spectral running-pdf state (design/05)    | absent — scalar prev-pdf is exact                              | media with spectral extinction, or fluorescence: path pdfs become per-wavelength history products; ride pbrt-style rescaled ratios (+16–32 B, priced by P4; rescaling is f32-underflow protection, not convenience)  |
 | unbounded per-segment decision addressing | absent — design/01's media slots suffice for homogeneous media | null-collision media: stochastic per-segment step counts exceed fixed bounce blocks — **invariant-bearing, needs design work** at the media milestone (per-(bounce, step) sub-addressing or a dedicated axis region) |
 
 ## Open constants — provisional commitments

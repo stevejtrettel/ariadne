@@ -8,6 +8,7 @@ export default defineConfig({
       input: {
         main: 'index.html',
         probes: 'probes.html',
+        reference: 'reference.html',
       },
     },
   },
