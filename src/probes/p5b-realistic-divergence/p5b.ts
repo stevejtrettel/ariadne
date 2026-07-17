@@ -1,6 +1,6 @@
 // P5b — megakernel vs wavefront with per-bounce termination and N-way material
 // dispatch (the axes P5 omitted that a synthetic models faithfully; register
-// pressure deliberately excluded). See design/02-platform-probes.md.
+// pressure deliberately excluded). See docs/design/02-platform-probes.md.
 
 import samplingWgsl from '../../sampling/sampling.wgsl?raw';
 import kernelWgsl from './p5b.wgsl?raw';

@@ -1,6 +1,6 @@
 // Device acquisition and capability reporting. Optional features (timestamp
 // queries) are detected and exploited, never required — the portable floor is
-// the design target (overview_docs/02, §optional capabilities).
+// the design target (docs/overview/02, §optional capabilities).
 
 export interface DeviceContext {
   readonly device: GPUDevice;

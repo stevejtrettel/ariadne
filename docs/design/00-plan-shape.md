@@ -44,10 +44,10 @@ sources at the time the decision is taken — not recalled from a one-time surve
 overview prior-art document set the reading lens (borrow only what survives WebGPU's
 constraints and non-Euclidean propagation); this rule makes the reading a standing
 habit. Divergence from unanimous prior art is allowed but must be argued in the
-decision doc. Sources that prove useful are recorded in `references/` (one annotated
+decision doc. Sources that prove useful are recorded in `docs/references/` (one annotated
 file per topic), and **any implementation copied or adapted from an external source is
 cited at the site** — a comment with the source URL, author, and license where
-relevant — in addition to its `references/` entry.
+relevant — in addition to its `docs/references/` entry.
 
 **Empirical measurement is part of authoring, not an afterthought** (owner-pinned,
 2026-07-17, after milestone 0). Performance-relevant representational decisions are
@@ -63,7 +63,7 @@ once real materials, termination, and register budgets exist). And measurements
 carry an **evidence tier** (owner-pinned, 2026-07-17): synthetic-probe results set
 defaults and rank hypotheses but never permanently reject a technique — "rejected"
 is a verdict only a real-workload measurement can issue, and even then only until
-conditions change. Experiments are recorded in `experiments/` — one numbered
+conditions change. Experiments are recorded in `docs/experiments/` — one numbered
 lab-notebook entry per experiment, with the prediction written down **before** the
 run so the prediction audit is honest (template in `experiments/README.md`). The
 probe harness (`src/probes/harness/`) is maintained as first-class infrastructure

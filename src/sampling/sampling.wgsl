@@ -1,5 +1,5 @@
 // WGSL mirror of src/sampling — must stay bit-identical to the TypeScript
-// implementation (verified by probe P1; see design/02-platform-probes.md).
+// implementation (verified by probe P1; see docs/design/02-platform-probes.md).
 //
 // pcg4d adapted from Jarzynski & Olano, "Hash Functions for GPU Rendering",
 // JCGT 9(3), 2020, https://jcgt.org/published/0009/03/02/ (listing for pcg4d).

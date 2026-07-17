@@ -5,7 +5,7 @@ has an answer. One markdown file per topic area, each entry annotated with what 
 source actually contributed and which design document or code cites it. A link earns
 its place here by _being used_ — this is not a reading list.
 
-Two standing rules (also pinned in `design/00-plan-shape.md`):
+Two standing rules (also pinned in `docs/design/00-plan-shape.md`):
 
 1. **Every design decision doc's prior-art section records its sources here** (as well
    as citing them inline).

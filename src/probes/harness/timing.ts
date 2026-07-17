@@ -1,4 +1,4 @@
-// Timing per the methodology rules of design/02-platform-probes.md:
+// Timing per the methodology rules of docs/design/02-platform-probes.md:
 // aggregate-K regions, two clocks (wall clock always; timestamp-query when
 // present), warmup then medians. Chrome quantizes timestamps to 100 µs, so no
 // single measurement is meaningful — callers size K so regions total >= ~10 ms.

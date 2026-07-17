@@ -1,7 +1,7 @@
 # References — Wavefront Architecture
 
 Sources on how production wavefront path tracers structure kernels, queues, and
-dispatch. Consulted for `design/02-platform-probes.md` (read 2026-07-17).
+dispatch. Consulted for `docs/design/02-platform-probes.md` (read 2026-07-17).
 
 - **pbrt-v4, "Mapping Path Tracing to the GPU"** — https://www.pbr-book.org/4ed/Wavefront_Rendering_on_GPUs/Mapping_Path_Tracing_to_the_GPU
   The decomposition rationale: "execution in each kernel can start out fully

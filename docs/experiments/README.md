@@ -1,7 +1,7 @@
 # experiments/
 
-The lab notebook: one numbered file per experiment, kept forever. Where `design/`
-records decisions and `references/` records sources, this folder records **what we
+The lab notebook: one numbered file per experiment, kept forever. Where `docs/design/`
+records decisions and `docs/references/` records sources, this folder records **what we
 measured, what we predicted, and what actually happened** — including the failures
 and the wrong predictions, which are often the most valuable entries.
 
@@ -48,7 +48,7 @@ What this experiment says should be measured next, and what should be re-measure
 when conditions change.
 ```
 
-Rules, inherited from `design/00-plan-shape.md`:
+Rules, inherited from `docs/design/00-plan-shape.md`:
 
 - every experiment has a CPU oracle or equivalent correctness guard — timing
   numbers from unverified GPU work are worse than no numbers (they look true);

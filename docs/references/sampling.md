@@ -1,6 +1,6 @@
 # References — Sampling and Randomness
 
-Sources consulted for `design/01-sample-coordinates.md` (read 2026-07-16).
+Sources consulted for `docs/design/01-sample-coordinates.md` (read 2026-07-16).
 
 ## Renderer implementations
 

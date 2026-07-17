@@ -1,6 +1,6 @@
 # References — WebGPU Platform Facts
 
-Sources consulted for `design/02-platform-probes.md` (read 2026-07-17).
+Sources consulted for `docs/design/02-platform-probes.md` (read 2026-07-17).
 
 - **webgpufundamentals, "WebGPU Timing"** — https://webgpufundamentals.org/webgpu/lessons/webgpu-timing.html
   The dual-clock methodology: `timestamp-query` on passes (optional feature, must be

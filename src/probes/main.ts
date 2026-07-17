@@ -1,5 +1,5 @@
 // Probe runner page. Each probe is a button; results accumulate on the page
-// and in the JSON box for transcription into design/02-platform-probes.md.
+// and in the JSON box for transcription into docs/design/02-platform-probes.md.
 
 import { acquireDevice, type DeviceContext } from './harness/device';
 import { Reporter } from './harness/report';

@@ -2,7 +2,7 @@
 // consumes them". Rendering uses HashProvider; PSSMLT will substitute an
 // OverlayProvider (stored, mutated coordinates with generator fallback); the
 // path microscope wraps any provider in a RecordingProvider. Consumers never
-// know which one they hold. See design/01-sample-coordinates.md.
+// know which one they hold. See docs/design/01-sample-coordinates.md.
 
 import { pcg4d, u32ToUnitF32 } from './pcg4d';
 

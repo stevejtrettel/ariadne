@@ -1,7 +1,7 @@
 // The addressing scheme for primary sample space: which axis of [0,1)^∞ each
 // stochastic decision reads. Axis indices are a pure function of (block, slot) —
 // never of path history — which is what makes replay, low-discrepancy backends,
-// and PSSMLT mutations possible. See design/01-sample-coordinates.md.
+// and PSSMLT mutations possible. See docs/design/01-sample-coordinates.md.
 
 /** Number of axes in the per-sample base block (film, wavelength, lens, time). */
 export const BASE_SIZE = 8;

@@ -3,7 +3,7 @@
 **Date / device:** 2026-07-17, Apple silicon (`apple metal-3`), Chrome 150.0.7871.125
 (new headless), macOS.
 **Code:** `src/probes/` (harness + p1…p5c).
-**Feeds:** `design/02-platform-probes.md`, which holds the full methodology,
+**Feeds:** `docs/design/02-platform-probes.md`, which holds the full methodology,
 results tables, and conclusions — these experiments predate this folder's
 convention, so design/02 remains their record of authority and this entry is the
 index.

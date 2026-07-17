@@ -1,6 +1,6 @@
 # design/
 
-Planning documents for Ariadne. Where `overview_docs/` records the worldview (invariants,
+Planning documents for Ariadne. Where `docs/overview/` records the worldview (invariants,
 terrain, vocabulary), this folder records the **decisions**: the plan shape, and one
 document per settled or in-progress design question.
 

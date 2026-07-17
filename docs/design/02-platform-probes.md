@@ -25,7 +25,7 @@ wanting those things has drifted into milestone 1 and gets cut back.
 
 ## Measurement methodology
 
-Prior art read 2026-07-17; sources in `references/webgpu-platform.md`.
+Prior art read 2026-07-17; sources in `docs/references/webgpu-platform.md`.
 
 The facts that shape how we must measure:
 
@@ -266,7 +266,7 @@ kept every path alive all 8 bounces, while real paths die off per bounce and a
 megakernel warp runs as long as its longest-lived thread, which is the occupancy rot
 that wavefront compaction exists to fix; and (3) **register pressure** — a megakernel
 allocates worst-case registers across all materials permanently, and P5's kernels
-were tiny. These three (per Laine et al. 2013, `references/wavefront.md`) are exactly
+were tiny. These three (per Laine et al. 2013, `docs/references/wavefront.md`) are exactly
 where wavefront historically wins. Read the result as "do not split for coherence
 alone; fuse by default at milestone 1's scale (2–3 materials, short paths); re-measure
 with real materials, real termination, and real register budgets as the census grows,"

@@ -2,8 +2,8 @@
 
 The foundation of Ariadne's replayable-sampling invariant: every stochastic decision
 in the renderer is a pure function of an explicit coordinate, computed by the code in
-this folder. Decision doc: `design/01-sample-coordinates.md`. Sources:
-`references/sampling.md`.
+this folder. Decision doc: `docs/design/01-sample-coordinates.md`. Sources:
+`docs/references/sampling.md`.
 
 ## The mathematics
 

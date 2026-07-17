@@ -1,13 +1,13 @@
 # src/probes — Milestone 0 Platform Probes
 
-The measurement harness and probes of `design/02-platform-probes.md`: the code that
+The measurement harness and probes of `docs/design/02-platform-probes.md`: the code that
 turns WebGPU's costs (dispatch overhead, storage bandwidth, queue idioms, the
 megakernel/wavefront trade) into numbers on real hardware.
 
 **Run:** `npm run dev`, open `http://localhost:5173/probes.html` in Chrome, click a
 probe (or "Run all"). Results render on the page and accumulate in the JSON box,
 stamped with the adapter/browser context; transcribe them into the Results section of
-`design/02-platform-probes.md`. For un-quantized GPU timestamps enable
+`docs/design/02-platform-probes.md`. For un-quantized GPU timestamps enable
 chrome://flags/#enable-webgpu-developer-features — but the probes are designed
 (aggregate-K regions, dual clocks) to produce valid numbers without it.
 
