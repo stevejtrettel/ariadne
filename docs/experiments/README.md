@@ -63,3 +63,7 @@ Contents:
 
 - `000-milestone-0-probes.md` — the founding entries (P1–P5c), recorded before
   this convention existed; summary and pointers into design/02.
+- `001-decomposition-real-slice.md` — megakernel vs R1 vs R2 on the real
+  milestone-1 workload (skeleton; predictions registered 2026-07-17, run pending).
+- `002-queue-record-layout.md` — AoS vs chunked hybrid for records-in-queues on
+  the real slice (skeleton; prediction registered 2026-07-17, runs after 001).

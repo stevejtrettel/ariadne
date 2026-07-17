@@ -21,3 +21,14 @@ Contents:
 - `02-platform-probes.md` — Milestone 0: the measurement probes (dispatch overhead,
   bandwidth curve, queue idiom, megakernel-vs-split) that turn the platform's costs
   into numbers, plus the WGSL sampling mirror's verification harness.
+- `03-wavefront-decomposition.md` — milestone 1's stage/queue architecture: the
+  megakernel-as-instrument framing, the R-ladder of candidate decompositions
+  (settled by experiment 001), records-in-queues scoped by state lifetime, and the
+  seam ladder of future splits with named triggers.
+- `04-spectral-transport.md` — hero-wavelength transport: C = 4 with rotation
+  placement, the pluggable distribution seam (uniform first), zero spectral bytes
+  in the hot record, dispersion-collapse semantics, and the film conversion seam.
+- `05-hot-record.md` — the 64 B path record: field-by-field residency arguments,
+  scalar previous-pdf state (exact under the collapse commitment, with priced
+  upgrade paths for media/fluorescence), the shared ray/hit record shape, and the
+  reconstruction list. Layout deferred to experiment 002.

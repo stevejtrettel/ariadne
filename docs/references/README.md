@@ -16,3 +16,6 @@ Two standing rules (also pinned in `docs/design/00-plan-shape.md`):
 Contents:
 
 - `sampling.md` — sources behind the randomness system (design/01).
+- `webgpu-platform.md` — sources behind the probe methodology (design/02).
+- `wavefront.md` — sources on wavefront kernel/queue architecture (design/02, design/03).
+- `spectral.md` — sources behind hero-wavelength spectral transport (design/04).
