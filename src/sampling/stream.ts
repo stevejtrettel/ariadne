@@ -1,0 +1,80 @@
+// SampleStream: the consumer-facing API. Integrator, material, and light code
+// request decisions by name; the stream translates names to axes (via the
+// addressing scheme) and reads them from a provider. Call sites never do axis
+// arithmetic, so the addressing can only be right or wrong in one place.
+
+import { BaseSlot, BounceSlot, baseAxis, bounceAxis } from './dimensions';
+import type { SampleProvider } from './provider';
+
+export class SampleStream {
+  constructor(private readonly provider: SampleProvider) {}
+
+  // Per-sample decisions.
+
+  film(): [number, number] {
+    return [
+      this.provider.value(baseAxis(BaseSlot.FilmX)),
+      this.provider.value(baseAxis(BaseSlot.FilmY)),
+    ];
+  }
+
+  wavelength(): number {
+    return this.provider.value(baseAxis(BaseSlot.Wavelength));
+  }
+
+  lens(): [number, number] {
+    return [
+      this.provider.value(baseAxis(BaseSlot.LensU)),
+      this.provider.value(baseAxis(BaseSlot.LensV)),
+    ];
+  }
+
+  time(): number {
+    return this.provider.value(baseAxis(BaseSlot.Time));
+  }
+
+  // Per-bounce decisions (bounces numbered from 0).
+
+  bsdfLobe(bounce: number): number {
+    return this.provider.value(bounceAxis(bounce, BounceSlot.BsdfLobe));
+  }
+
+  bsdfDirection(bounce: number): [number, number] {
+    return [
+      this.provider.value(bounceAxis(bounce, BounceSlot.BsdfU)),
+      this.provider.value(bounceAxis(bounce, BounceSlot.BsdfV)),
+    ];
+  }
+
+  lightSelect(bounce: number): number {
+    return this.provider.value(bounceAxis(bounce, BounceSlot.LightSelect));
+  }
+
+  lightPoint(bounce: number): [number, number] {
+    return [
+      this.provider.value(bounceAxis(bounce, BounceSlot.LightU)),
+      this.provider.value(bounceAxis(bounce, BounceSlot.LightV)),
+    ];
+  }
+
+  roulette(bounce: number): number {
+    return this.provider.value(bounceAxis(bounce, BounceSlot.Roulette));
+  }
+
+  // Per-segment (media) decisions — addressed now, consumed when media land.
+
+  mediumDistance(bounce: number): number {
+    return this.provider.value(bounceAxis(bounce, BounceSlot.MediumDistance));
+  }
+
+  mediumChannel(bounce: number): number {
+    return this.provider.value(bounceAxis(bounce, BounceSlot.MediumChannel));
+  }
+
+  mediumPhase(bounce: number): [number, number] {
+    return [
+      this.provider.value(bounceAxis(bounce, BounceSlot.MediumPhaseU)),
+      this.provider.value(bounceAxis(bounce, BounceSlot.MediumPhaseV)),
+    ];
+  }
+}

@@ -1,0 +1,18 @@
+# references/
+
+Links and sources that proved useful, kept so that "where did that come from?" always
+has an answer. One markdown file per topic area, each entry annotated with what the
+source actually contributed and which design document or code cites it. A link earns
+its place here by _being used_ — this is not a reading list.
+
+Two standing rules (also pinned in `design/00-plan-shape.md`):
+
+1. **Every design decision doc's prior-art section records its sources here** (as well
+   as citing them inline).
+2. **Any implementation copied or adapted from an external source is cited at the
+   site** — a comment with the source URL, author, and license where relevant — and the
+   source gets an entry in the matching topic file.
+
+Contents:
+
+- `sampling.md` — sources behind the randomness system (design/01).
