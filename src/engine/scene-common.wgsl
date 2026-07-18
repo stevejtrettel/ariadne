@@ -24,6 +24,12 @@ struct Uniforms {
   max_depth: u32,
   prim_count: u32,
   light_index: u32,
+  // Path-microscope target (design/07): flags bit 0 enables trace writes for
+  // the one thread whose (pixel, sample) matches. Zero cost when clear.
+  debug_pixel: u32,
+  debug_sample: u32,
+  debug_flags: u32,
+  _pad_debug: u32,
 }
 
 @group(0) @binding(0) var<uniform> uni: Uniforms;
@@ -34,6 +40,8 @@ struct Uniforms {
 @group(0) @binding(2) var<storage, read_write> film: array<vec4f>;
 
 const PRIM_STRIDE: u32 = 6u;
+// Shadow-ray far margin, relative (design/08) — twin of integrator.ts.
+const SHADOW_MARGIN: f32 = 1e-5;
 const PRIM_KIND_SPHERE: f32 = 0.0;
 const MATERIAL_LAMBERTIAN: f32 = 0.0;
 const MATERIAL_MIRROR: f32 = 1.0;
@@ -98,21 +106,9 @@ fn intersect_scene(origin: vec3f, direction: vec3f, t_min: f32) -> SceneHit {
   return best;
 }
 
-// Geometric normal reconstructed from (prim, point, triangle bit) — the
-// recoverability rule at work (design/05: hit records carry t and identity,
-// never positions or normals).
-fn prim_normal(i: u32, point: vec3f, second_triangle: u32) -> vec3f {
-  if (prim_vec(i, 0u).x == PRIM_KIND_SPHERE) {
-    let g = prim_vec(i, 2u);
-    return (point - g.xyz) * (1.0 / g.w);
-  }
-  let v0 = prim_vec(i, 2u).xyz;
-  let v2 = prim_vec(i, 4u).xyz;
-  if (second_triangle == 1u) {
-    return normalize(cross(v2 - v0, prim_vec(i, 5u).xyz - v0));
-  }
-  return normalize(cross(prim_vec(i, 3u).xyz - v0, v2 - v0));
-}
+// (Hit reconstruction is re-intersection of the known primitive — design/08;
+// R2's shade stage calls intersect_prim directly, honoring design/05's
+// recoverability rule with the intersector's own barycentric accuracy.)
 
 fn occluded(from_point: vec3f, to_point: vec3f, ignore: u32) -> bool {
   let span = to_point - from_point;
@@ -122,8 +118,8 @@ fn occluded(from_point: vec3f, to_point: vec3f, ignore: u32) -> bool {
     if (i == ignore) {
       continue;
     }
-    let hit = intersect_prim(i, from_point, direction, ORIGIN_EPSILON);
-    if (hit.t >= 0.0 && hit.t < distance - ORIGIN_EPSILON) {
+    let hit = intersect_prim(i, from_point, direction, 0.0);
+    if (hit.t >= 0.0 && hit.t < distance * (1.0 - SHADOW_MARGIN)) {
       return true;
     }
   }

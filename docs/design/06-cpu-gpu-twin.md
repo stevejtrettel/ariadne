@@ -2,8 +2,8 @@
 
 **Status:** Accepted (owner approval 2026-07-17, including the measured tier-2
 verdict from experiment 003. Part 2 — path-level comparison semantics, the
-replay bridge proper — is deliberately left open until GPU paths exist to
-compare.)
+replay bridge proper — written 2026-07-17 from the implemented fork protocol
+after both named dissections ran; see experiment 007.)
 
 Every piece of invariant-bearing mathematics in Ariadne exists twice — once in
 TypeScript, once in WGSL — for the life of the project (design/00's standing-
@@ -121,12 +121,62 @@ forks — is a plausible future microscope instrument. Named, not built.)
   maxima** — those numbers become the empirical basis for part 2's path
   comparison tolerances.
 
-## What part 2 will owe (named, deferred)
+## Part 2 — Path-level bridge semantics (the fork protocol)
 
-Path-level comparison semantics for the replay bridge: what "compare this
-GPU path to its reference twin" means field by field; the threshold-divergence
-protocol (bit-identical randomness does not prevent an f32 comparand from
-crossing a decision threshold the f64 side does not — the bridge must detect
-the fork and report _where and why_ rather than diff structurally different
-paths); and the statistical image-agreement criteria the R0 gate uses.
-Written when GPU paths exist, against real cases.
+Written from the implemented protocol (`src/reference/compare-transcripts.ts`,
+design/07's instrument) after the two named dissections of experiment 007 —
+against real cases, as promised.
+
+**The transcript is the comparison unit.** Both sides produce one
+`PathTranscript` (reference/transcript.ts): the CPU through `PathObserver`
+hooks inside the real integrator (values recorded are the values computed —
+never a re-derivation; hash-gated invisible when absent), the GPU by decoding
+a poisoned, per-path trace buffer (engine/trace-layout.ts — the machine-shaped
+half). The comparator is machine-blind: sides are "a" and "b"; by convention a
+is the f64 oracle.
+
+**Structural comparands, in decision order.** Per bounce: hit-vs-miss →
+primitive identity → quad-triangle identity → event kind → delta lobe →
+roulette survival. The first disagreement is **the fork**: comparison stops
+field-diffing and reports the forking comparand with both sides' values and
+their f32 ulp gap — a lobe fork reports (u_lobe, F_a, F_b); an intersection
+fork the two (prim, t) pairs; a roulette fork (u, q_a, q_b). Two structurally
+different paths are different mathematical objects; coordinate diffs past the
+fork are noise and are not produced.
+
+**Pre-fork field diffs at measured scales.** Up to the fork, every shared
+field is diffed against the parity scales experiments 004/005 measured
+(positions/directions ~1e-5, pdfs ~1e-6, accumulated values ~1e-5), with two
+codified refinements: vector components are normalized by the vector
+magnitude (a wall on a coordinate plane must not inflate an absolute wobble
+into a relative alarm), and the wavefront engines' emissive-MIS pdf carries
+an annotated looser scale (the documented offset-origin approximation in the
+record's position — a known ~1e-5-scale effect, never reported as a finding).
+
+**Two-layer semantics (experiment 007's lesson):** the fork line is where
+divergence _manifests structurally_; flagged pre-fork diffs are where it
+_originates_. The glass-firefly dissection walked a bounce where the two
+sides were ~120 scene units apart yet structurally aligned (same primitive,
+same lobe) — the protocol correctly kept walking and flagged `hit.t` at
+rel ≈ 1 one bounce before the fork. Read reports accordingly: order-1 flagged
+diffs before the fork are the mechanism; the fork is its first structural
+consequence.
+
+**Non-structural divergences are notes, not forks.** NEE visibility flips,
+NEE-presence mismatches, and emissive-presence mismatches change radiance but
+not path shape; they are reported as annotated notes (the R2 dark pixel is
+exactly such a case — no fork anywhere, one shadow-ray visibility note
+carrying the entire pixel).
+
+**Depth-limit semantics.** The wavefront engines stop before sampling a
+final-bounce extension that no wave could trace; the CPU and R0 sample one
+anyway (it cannot contribute). At bounce maxDepth−1 the extension and
+roulette comparisons are skipped and a terminal-kind mismatch there is
+expected engine semantics, noted rather than forked.
+
+**Statistical image agreement** (the R0 gate's criteria, in use since
+experiment 005): same-seed mean images compared by meanY ratio, mean and max
+per-pixel relative luminance difference (denominator floored at 1% of mean
+luminance), and the dark-pixel fraction (acne indicator); the compare
+instrument now also names the argmax pixel — the microscope's natural first
+target. Image-level metrics locate; the microscope explains.

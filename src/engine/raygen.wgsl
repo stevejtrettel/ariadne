@@ -29,6 +29,19 @@ fn raygen_main(@builtin(global_invocation_id) gid: vec3u) {
     jy,
   );
 
+  // Path-microscope header (design/07): wavelengths recomputed here exactly
+  // as the shade stage recomputes them (guarded — free when disabled).
+  if (trace_active(pixel, sample_index)) {
+    let wavelength_u = sample_value(px, py, sample_index, base_axis(SLOT_WAVELENGTH), uni.seed_mix);
+    trace_header(
+      path_wavelengths(wavelength_u),
+      wavelength_pdf_sum(wavelength_u),
+      jx,
+      jy,
+      direction,
+    );
+  }
+
   // The pinhole camera is a delta endpoint: PREV_DELTA set, no density.
   queue_append(make_record(
     uni.camera_position,

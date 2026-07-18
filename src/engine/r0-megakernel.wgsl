@@ -20,11 +20,19 @@ fn trace_path(px: u32, py: u32, sample_index: u32, dir0: vec3f, lambdas: vec4f) 
   var prev_was_delta = true;
   var prev_bsdf_pdf = 0.0;
   var prev_vertex = uni.camera_position;
+  // Path-microscope guard (design/07): recomputed here so trace_path keeps
+  // its signature; one uniform branch when disabled.
+  let tracing = trace_active(py * uni.width + px, sample_index);
 
   for (var bounce = 0u; bounce < uni.max_depth; bounce++) {
-    let hit = intersect_scene(ray_origin, ray_direction, ORIGIN_EPSILON);
+    let hit = intersect_scene(ray_origin, ray_direction, 0.0);
     if (hit.t < 0.0) {
-      break; // open sky: no environment emission in the slice
+      // open sky: no environment emission in the slice
+      if (tracing) { trace_miss(bounce); }
+      break;
+    }
+    if (tracing) {
+      trace_hit(bounce, hit.t, hit.prim, hit.second_triangle, hit.position, hit.normal);
     }
 
     // --- Emissive hit: MIS against the light-sampling strategy, measure
@@ -33,6 +41,8 @@ fn trace_path(px: u32, py: u32, sample_index: u32, dir0: vec3f, lambdas: vec4f) 
     let le = emitted(hit.prim, hit.normal, wo, lambdas);
     if (max_lane(le) > 0.0) {
       var weight = 1.0;
+      var pdf_light_sa = 0.0;
+      var pdf_light_valid = 0.0;
       if (!prev_was_delta) {
         let area = quad_area(
           prim_vec(hit.prim, 2u).xyz,
@@ -43,11 +53,15 @@ fn trace_path(px: u32, py: u32, sample_index: u32, dir0: vec3f, lambdas: vec4f) 
         let conn = propagator_connect(prev_vertex, hit.position);
         if (conn.valid == 1u) {
           let cos_light = dot(hit.normal, wo);
-          let pdf_light_sa = (1.0 / area) * propagator_area_to_solid_angle(conn.distance, cos_light);
+          pdf_light_sa = (1.0 / area) * propagator_area_to_solid_angle(conn.distance, cos_light);
+          pdf_light_valid = 1.0;
           weight = power_heuristic(prev_bsdf_pdf, pdf_light_sa);
         }
       }
       radiance += throughput * le * weight;
+      if (tracing) {
+        trace_emissive(bounce, weight, pdf_light_sa, pdf_light_valid, throughput * le * weight);
+      }
     }
 
     let header0 = prim_vec(hit.prim, 0u);
@@ -74,13 +88,26 @@ fn trace_path(px: u32, py: u32, sample_index: u32, dir0: vec3f, lambdas: vec4f) 
         let cos_surface = dot(wi, hit.normal);
         if (cos_light > 0.0 && cos_surface > 0.0) {
           let shadow_origin = propagator_offset_origin(hit.position, hit.normal);
-          if (!occluded(shadow_origin, light_sample.point, light)) {
+          let blocked = occluded(shadow_origin, light_sample.point, light);
+          if (!blocked) {
             let le2 = emitted(light, light_sample.normal, -conn.arrival_direction, lambdas);
             let f = eval_spectrum4(u32(header0.z), u32(header0.w), lambdas) * (1.0 / PI);
             let pdf_sa = light_sample.pdf_area * propagator_area_to_solid_angle(conn.distance, cos_light);
             let weight = power_heuristic(pdf_sa, lambertian_pdf(cos_surface));
             radiance += throughput * f * le2 * (weight * cos_surface / pdf_sa);
+            if (tracing) {
+              trace_nee(bounce, light_sample.point, light_sample.pdf_area, cos_light,
+                TRACE_NEE_VISIBLE, pdf_sa, weight, cos_surface,
+                throughput * f * le2 * (weight * cos_surface / pdf_sa));
+            }
+          } else if (tracing) {
+            trace_nee(bounce, light_sample.point, light_sample.pdf_area, cos_light,
+              TRACE_NEE_BLOCKED, 0.0, 0.0, 0.0, vec4f(0.0));
           }
+        } else if (tracing && cos_surface > 0.0) {
+          // Behind the light's front face (the CPU's evaluate() succeeded).
+          trace_nee(bounce, light_sample.point, light_sample.pdf_area, cos_light,
+            TRACE_NEE_UNTESTED, 0.0, 0.0, 0.0, vec4f(0.0));
         }
       }
     }
@@ -89,6 +116,7 @@ fn trace_path(px: u32, py: u32, sample_index: u32, dir0: vec3f, lambdas: vec4f) 
     // decision (the dielectric accepts back-face arrivals).
     if (material_kind == MATERIAL_LAMBERTIAN) {
       if (dot(wo, hit.normal) <= 0.0) {
+        if (tracing) { trace_event_absorbed(bounce); }
         break;
       }
       let bu = sample_value(px, py, sample_index, bounce_axis(bounce, SLOT_BSDF_U), uni.seed_mix);
@@ -96,6 +124,7 @@ fn trace_path(px: u32, py: u32, sample_index: u32, dir0: vec3f, lambdas: vec4f) 
       let direction = lambertian_sample_direction(hit.normal, bu, bv);
       let cos_theta = dot(direction, hit.normal);
       if (cos_theta <= 0.0) {
+        if (tracing) { trace_event_absorbed(bounce); }
         break;
       }
       let f = eval_spectrum4(u32(header0.z), u32(header0.w), lambdas) * (1.0 / PI);
@@ -104,8 +133,10 @@ fn trace_path(px: u32, py: u32, sample_index: u32, dir0: vec3f, lambdas: vec4f) 
       prev_was_delta = false;
       prev_bsdf_pdf = pdf;
       ray_direction = direction;
+      if (tracing) { trace_event_continuous(bounce, direction, pdf); }
     } else if (material_kind == MATERIAL_MIRROR) {
       if (dot(wo, hit.normal) <= 0.0) {
+        if (tracing) { trace_event_absorbed(bounce); }
         break;
       }
       // Mirror: a delta event — weight, no density.
@@ -113,12 +144,14 @@ fn trace_path(px: u32, py: u32, sample_index: u32, dir0: vec3f, lambdas: vec4f) 
       prev_was_delta = true;
       prev_bsdf_pdf = 0.0;
       ray_direction = reflect_about(wo, hit.normal);
+      if (tracing) { trace_event_delta(bounce, ray_direction, TRACE_LOBE_MIRROR, 0.0, 0.0); }
     } else {
       // Dielectric: reflect with probability F, transmit with 1−F; both
       // delta. The BsdfLobe axis's first consumer (design/01). Transmission
       // carries the radiance factor 1/η_rel² (docs/references/materials.md).
       let cos_o = dot(wo, hit.normal);
       if (cos_o == 0.0) {
+        if (tracing) { trace_event_absorbed(bounce); }
         break;
       }
       let u_lobe = sample_value(px, py, sample_index, bounce_axis(bounce, SLOT_BSDF_LOBE), uni.seed_mix);
@@ -134,13 +167,16 @@ fn trace_path(px: u32, py: u32, sample_index: u32, dir0: vec3f, lambdas: vec4f) 
       if (u_lobe < f_r) {
         throughput *= tint;
         ray_direction = reflect_about(wo, n);
+        if (tracing) { trace_event_delta(bounce, ray_direction, TRACE_LOBE_REFLECT, u_lobe, f_r); }
       } else {
         throughput *= tint * (1.0 / (eta_rel * eta_rel));
         ray_direction = refract_direction(wo, n, cos_i, eta_rel);
+        if (tracing) { trace_event_delta(bounce, ray_direction, TRACE_LOBE_TRANSMIT, u_lobe, f_r); }
       }
       prev_was_delta = true;
       prev_bsdf_pdf = 0.0;
     }
+    if (tracing) { trace_throughput(bounce, throughput); }
     prev_vertex = hit.position;
     // Spawn on the side the new direction leaves through (transmission exits
     // the back face); reflection-side directions leave this unchanged.
@@ -153,9 +189,12 @@ fn trace_path(px: u32, py: u32, sample_index: u32, dir0: vec3f, lambdas: vec4f) 
     // --- Russian roulette (unbiased: survival compensated in throughput).
     if (bounce >= ROULETTE_START) {
       let q = clamp(max_lane(throughput), 0.05, 0.95);
-      if (sample_value(px, py, sample_index, bounce_axis(bounce, SLOT_ROULETTE), uni.seed_mix) >= q) {
+      let u = sample_value(px, py, sample_index, bounce_axis(bounce, SLOT_ROULETTE), uni.seed_mix);
+      if (u >= q) {
+        if (tracing) { trace_roulette(bounce, q, u, false); }
         break;
       }
+      if (tracing) { trace_roulette(bounce, q, u, true); }
       throughput *= 1.0 / q;
     }
   }
@@ -192,6 +231,9 @@ fn main(@builtin(global_invocation_id) gid: vec3u) {
       jx,
       jy,
     );
+    if (trace_active(py * uni.width + px, sample_index)) {
+      trace_header(lambdas, wavelength_pdf_sum(wavelength_u), jx, jy, direction);
+    }
     let radiance = trace_path(px, py, sample_index, direction, lambdas);
     // The spectral estimator's wavelength division (design/04), through the
     // distribution seam.

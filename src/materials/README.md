@@ -12,7 +12,10 @@ invariants live in the types:
 - `BsdfSample` is a tagged union: a `'continuous'` sample carries f and its
   density _with its measure_ (solid angle), kept separate; a `'delta'` sample
   carries a weight and **no density** — delta events are categorical, never
-  assigned fictional continuous densities (docs/overview/03).
+  assigned fictional continuous densities (docs/overview/03). Delta samples
+  also name their lobe and, when a stochastic lobe choice was made, its exact
+  comparands (`uLobe`, `fresnelF`) — diagnostic identity for the path
+  microscope's transcript (design/07); no arithmetic consumes them.
 - `evaluate` returns null on delta materials: a delta BSDF can be sampled,
   never evaluated, and the type system says so. This null is what
   automatically suppresses NEE at specular vertices in any integrator.

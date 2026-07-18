@@ -20,13 +20,14 @@
 
 import { sampleQuadArea } from '../endpoints/quad-light';
 import type { GeometryHit, Ray } from '../geometry/primitives';
-import { intersect, quadArea } from '../geometry/primitives';
+import { intersect, intersectTriangle, quadArea } from '../geometry/primitives';
 import type { Vec3 } from '../geometry/vec';
 import { dot, length, negate, scale, sub } from '../geometry/vec';
-import { ORIGIN_EPSILON, euclidean } from '../propagator/euclidean';
+import { euclidean } from '../propagator/euclidean';
 import type { SampleStream } from '../sampling';
 import type { Spectral4 } from '../spectral';
 import { evalSpectral4, maxSpectral4, mulSpectral4, scaleSpectral4, spectral4 } from '../spectral';
+import type { PathObserver } from './transcript';
 import type { Primitive, Scene } from './scene';
 
 /** The slice's propagator. Milestone 2 threads this through as a parameter;
@@ -48,7 +49,15 @@ interface SceneHit extends GeometryHit {
   readonly primitive: Primitive;
 }
 
-export function intersectScene(scene: Scene, ray: Ray, tMin = ORIGIN_EPSILON): SceneHit | null {
+/** Shadow-ray far margin, relative (design/08): occluders count only below
+ * distance·(1 − SHADOW_MARGIN). Sandwiched between ulp-scale occluder-t
+ * error (~28× below at scene scale) and the thinnest real gap, the 0.05
+ * light drop (~12× above). WGSL twin in scene-common.wgsl. */
+const SHADOW_MARGIN = 1e-5;
+
+/** t_min is 0 everywhere (design/08): self-escape is owned entirely by the
+ * propagator's origin offset, not by a walk-side margin. */
+export function intersectScene(scene: Scene, ray: Ray, tMin = 0): SceneHit | null {
   let closest: SceneHit | null = null;
   for (const primitive of scene.primitives) {
     const hit = intersect(primitive.geometry, ray, tMin);
@@ -69,8 +78,8 @@ function occluded(scene: Scene, from: Vec3, to: Vec3, ignore: Primitive): boolea
   const ray: Ray = { origin: from, direction: scale(span, 1 / distance) };
   for (const primitive of scene.primitives) {
     if (primitive === ignore) continue;
-    const hit = intersect(primitive.geometry, ray, ORIGIN_EPSILON);
-    if (hit && hit.t < distance - ORIGIN_EPSILON) return true;
+    const hit = intersect(primitive.geometry, ray, 0);
+    if (hit && hit.t < distance * (1 - SHADOW_MARGIN)) return true;
   }
   return false;
 }
@@ -86,9 +95,24 @@ function emitted(
   return evalSpectral4(primitive.emission, lambdas);
 }
 
+/** The quad triangle bit, derived the way the GPU derives it (scene-common's
+ * intersect_scene): re-test the first triangle; a miss means the hit landed
+ * on the second. Observer-only — never on the rendering path. */
+function hitSecondTriangle(hit: SceneHit, ray: Ray): boolean {
+  const geometry = hit.primitive.geometry;
+  if (geometry.kind !== 'quad') return false;
+  const [v0, v1, v2] = geometry.vertices;
+  return intersectTriangle(v0, v1, v2, ray, 0) === null;
+}
+
 /**
  * Trace the path identified by (camera ray, stream, wavelengths): per-lane
  * radiance with all directional pdfs divided in. Pure in its arguments.
+ *
+ * The optional observer receives every decision as it is made — the path
+ * microscope's CPU transcript (design/07). Every hook argument is a value
+ * this function computed anyway; with no observer the function is
+ * arithmetically identical to its unobserved form (hash-gated).
  */
 export function tracePath(
   scene: Scene,
@@ -96,6 +120,7 @@ export function tracePath(
   stream: SampleStream,
   lambdas: readonly [number, number, number, number],
   maxDepth: number,
+  observer?: PathObserver,
 ): Spectral4 {
   let radiance = spectral4(0);
   let throughput = spectral4(1);
@@ -105,10 +130,27 @@ export function tracePath(
   let prevWasDelta = true;
   let prevBsdfPdf = 0;
   let prevVertex = cameraRay.origin;
+  let pathEnded = false;
 
   for (let bounce = 0; bounce < maxDepth; bounce++) {
+    observer?.bounceBegin?.(bounce);
     const hit = intersectScene(scene, ray);
-    if (hit === null) break; // open sky: no environment emission in the slice
+    if (hit === null) {
+      // open sky: no environment emission in the slice
+      observer?.miss?.();
+      observer?.terminal?.('miss');
+      pathEnded = true;
+      break;
+    }
+    if (observer?.hit) {
+      observer.hit({
+        prim: scene.primitives.indexOf(hit.primitive),
+        t: hit.t,
+        position: hit.position,
+        normal: hit.normal,
+        secondTriangle: hitSecondTriangle(hit, ray),
+      });
+    }
 
     // --- Emissive hit: MIS against the light-sampling strategy that could
     // have produced this direction from the previous vertex.
@@ -116,6 +158,7 @@ export function tracePath(
     const le = emitted(hit.primitive, hit.normal, wo, lambdas);
     if (maxSpectral4(le) > 0) {
       let weight = 1;
+      let pdfLightSolidAngle: number | null = null;
       if (!prevWasDelta) {
         // The light sampler's density for this direction: area pdf converted
         // to solid angle at the previous vertex, via the propagator's
@@ -125,11 +168,13 @@ export function tracePath(
         const [connection] = propagator.connect(prevVertex, hit.position);
         if (connection !== undefined) {
           const cosLight = dot(hit.normal, wo);
-          const pdfLightSolidAngle = (1 / area) * connection.areaToSolidAngle(cosLight);
+          pdfLightSolidAngle = (1 / area) * connection.areaToSolidAngle(cosLight);
           weight = powerHeuristic(prevBsdfPdf, pdfLightSolidAngle);
         }
       }
-      radiance = addSpectral(radiance, scaleSpectral4(mulSpectral4(throughput, le), weight));
+      const contribution = scaleSpectral4(mulSpectral4(throughput, le), weight);
+      radiance = addSpectral(radiance, contribution);
+      observer?.emissive?.({ misWeight: weight, pdfLightSolidAngle, contribution });
     }
 
     const material = hit.primitive.material;
@@ -148,7 +193,8 @@ export function tracePath(
       const cosLight = dot(lightSample.normal, negate(connection.arrivalDirection));
       if (evaluation !== null && cosLight > 0) {
         const shadowOrigin = propagator.offsetOrigin(hit.position, hit.normal);
-        if (!occluded(scene, shadowOrigin, lightSample.point, lightPrimitive)) {
+        const blocked = occluded(scene, shadowOrigin, lightSample.point, lightPrimitive);
+        if (!blocked) {
           const le2 = emitted(
             lightPrimitive,
             lightSample.normal,
@@ -159,14 +205,42 @@ export function tracePath(
           const pdfSolidAngle = lightSample.pdfArea * connection.areaToSolidAngle(cosLight);
           const weight = powerHeuristic(pdfSolidAngle, evaluation.pdf);
           const cosSurface = dot(wi, hit.normal);
-          radiance = addSpectral(
-            radiance,
-            scaleSpectral4(
-              mulSpectral4(mulSpectral4(throughput, evaluation.f), le2),
-              (weight * cosSurface) / pdfSolidAngle,
-            ),
+          const contribution = scaleSpectral4(
+            mulSpectral4(mulSpectral4(throughput, evaluation.f), le2),
+            (weight * cosSurface) / pdfSolidAngle,
           );
+          radiance = addSpectral(radiance, contribution);
+          observer?.nee?.({
+            lightPoint: lightSample.point,
+            pdfArea: lightSample.pdfArea,
+            cosLight,
+            occluded: false,
+            pdfSolidAngle,
+            misWeight: weight,
+            contribution,
+          });
+        } else {
+          observer?.nee?.({
+            lightPoint: lightSample.point,
+            pdfArea: lightSample.pdfArea,
+            cosLight,
+            occluded: true,
+            pdfSolidAngle: null,
+            misWeight: null,
+            contribution: null,
+          });
         }
+      } else if (evaluation !== null) {
+        // Behind the light's front face: rejected before the visibility test.
+        observer?.nee?.({
+          lightPoint: lightSample.point,
+          pdfArea: lightSample.pdfArea,
+          cosLight,
+          occluded: null,
+          pdfSolidAngle: null,
+          misWeight: null,
+          contribution: null,
+        });
       }
     }
 
@@ -180,7 +254,12 @@ export function tracePath(
       stream.bsdfLobe(bounce),
       stream.bsdfDirection(bounce),
     );
-    if (bsdfSample === null) break;
+    if (bsdfSample === null) {
+      observer?.event?.({ kind: 'absorbed' });
+      observer?.terminal?.('absorbed');
+      pathEnded = true;
+      break;
+    }
     if (bsdfSample.kind === 'continuous') {
       const cosTheta = dot(bsdfSample.direction, hit.normal);
       throughput = mulSpectral4(
@@ -189,11 +268,24 @@ export function tracePath(
       );
       prevWasDelta = false;
       prevBsdfPdf = bsdfSample.pdf;
+      observer?.event?.({
+        kind: 'continuous',
+        wi: bsdfSample.direction,
+        pdfSolidAngle: bsdfSample.pdf,
+      });
     } else {
       throughput = mulSpectral4(throughput, bsdfSample.weight);
       prevWasDelta = true;
       prevBsdfPdf = 0;
+      observer?.event?.({
+        kind: 'delta',
+        wi: bsdfSample.direction,
+        lobe: bsdfSample.lobe,
+        uLobe: bsdfSample.uLobe,
+        fresnelF: bsdfSample.fresnelF,
+      });
     }
+    observer?.throughputAfter?.(throughput);
     prevVertex = hit.position;
     // Spawn on the side the new direction leaves through (transmission exits
     // the back face); for reflection-side directions this is the geometric
@@ -207,11 +299,19 @@ export function tracePath(
     // --- Russian roulette (unbiased: survival compensated in throughput).
     if (bounce >= ROULETTE_START) {
       const q = Math.min(Math.max(maxSpectral4(throughput), ROULETTE_CLAMP[0]), ROULETTE_CLAMP[1]);
-      if (stream.roulette(bounce) >= q) break;
+      const u = stream.roulette(bounce);
+      if (u >= q) {
+        observer?.roulette?.({ q, u, survived: false });
+        observer?.terminal?.('roulette');
+        pathEnded = true;
+        break;
+      }
+      observer?.roulette?.({ q, u, survived: true });
       throughput = scaleSpectral4(throughput, 1 / q);
     }
   }
 
+  if (!pathEnded) observer?.terminal?.('maxDepth');
   return radiance;
 }
 

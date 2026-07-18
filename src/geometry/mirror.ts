@@ -166,15 +166,14 @@ export function geometryMirrorSuite(geometryWgsl: string): MirrorSuite {
     library: [geometryWgsl],
     cases: [
       {
-        // Measured 2026-07-17 (experiment 004): max rel 1.7e-3 — NOT noise.
-        // The discriminant b²−c carries ~ulp(|origin−center|²) absolute error
-        // against a value of ~radius², so error scales like
-        // (distance/radius)²·ε_f32: small spheres far from the origin lose
-        // real precision. This is the shadow-acne mechanism, quantified; it
-        // feeds R0's scaled-epsilon decision. Gate = measured + margin.
+        // History: the naive b²−c form measured 1.7e-3 here (experiment 004
+        // — the shadow-acne mechanism, error ∝ (distance/radius)²·ε_f32),
+        // which experiment 007 traced to both image anomalies. The stable
+        // reprojecting form (design/08) re-measured at 2.79e-5 (experiment
+        // 008) — gate re-tightened to measured + ~10× margin.
         name: 'intersect_sphere (standard + inside + miss)',
         tier: 'relative',
-        tolerance: 5e-3,
+        tolerance: 3e-4,
         inputStride: 3,
         outputStride: 2,
         wgslApply: HIT_APPLY_SPHERE,
@@ -182,13 +181,13 @@ export function geometryMirrorSuite(geometryWgsl: string): MirrorSuite {
         expected: new Float64Array(standardExp),
       },
       {
-        // Grazing hits amplify the same cancellation further; measured max
-        // 0.017 at ε=1e-4 impact-parameter margin (experiment 004). No
-        // hit/miss flips — the grid stays outside f32 noise of the boundary;
-        // deeper grazing (where hit/miss itself flips) is bridge part-2 work.
+        // Grazing hits amplify discriminant cancellation; the naive form
+        // measured 0.017 (experiment 004), the stable form 6.5e-4
+        // (experiment 008) — gate re-tightened to measured + margin. No
+        // hit/miss flips — the grid stays outside f32 noise of the boundary.
         name: 'intersect_sphere (grazing, adversarial)',
         tier: 'relative',
-        tolerance: 0.05,
+        tolerance: 5e-3,
         inputStride: 3,
         outputStride: 2,
         wgslApply: HIT_APPLY_SPHERE,

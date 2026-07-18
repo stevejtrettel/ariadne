@@ -8,13 +8,16 @@ import propagatorWgsl from '../propagator/propagator.wgsl?raw';
 import materialsWgsl from '../materials/materials.wgsl?raw';
 import endpointsWgsl from '../endpoints/endpoints.wgsl?raw';
 import sceneCommonWgsl from './scene-common.wgsl?raw';
+import traceWgsl from './trace.wgsl?raw';
 
 import type { PinholeCameraSpec } from '../endpoints/camera';
 import { cross, normalize } from '../geometry/vec';
 import { pcg4d } from '../sampling';
+import { emitTraceLayoutWgsl, poisonTraceData, traceBufferBytes } from './trace-layout';
 import type { PackedScene } from './scene-pack';
 
-/** The domain twins plus the shared scene layer, in assembly order. */
+/** The domain twins plus the shared scene layer, in assembly order. The
+ * trace snippets (path microscope, design/07) come last: they need `uni`. */
 export const CORE_SNIPPETS: readonly string[] = [
   samplingWgsl,
   spectralWgsl,
@@ -23,6 +26,8 @@ export const CORE_SNIPPETS: readonly string[] = [
   materialsWgsl,
   endpointsWgsl,
   sceneCommonWgsl,
+  emitTraceLayoutWgsl(),
+  traceWgsl,
 ];
 
 export interface RenderOptions {
@@ -32,10 +37,36 @@ export interface RenderOptions {
   readonly maxDepth: number;
 }
 
-export const UNIFORM_BYTES = 96;
+export const UNIFORM_BYTES = 112;
+
+/** u32 word indices of the per-dispatch uniform fields. */
+export const UNIFORM_WORD = {
+  sampleBase: 18,
+  sampleCount: 19,
+  debugPixel: 24,
+  debugSample: 25,
+  debugFlags: 26,
+} as const;
+
+/** Point the microscope at one (pixel, sample) — or clear it. The next
+ * uniform upload carries the change. */
+export function setDebugTarget(
+  uniformData: ArrayBuffer,
+  target: { pixelX: number; pixelY: number; sampleIndex: number; width: number } | null,
+): void {
+  const u32 = new Uint32Array(uniformData);
+  if (target === null) {
+    u32[UNIFORM_WORD.debugFlags] = 0;
+    return;
+  }
+  u32[UNIFORM_WORD.debugPixel] = target.pixelY * target.width + target.pixelX;
+  u32[UNIFORM_WORD.debugSample] = target.sampleIndex;
+  u32[UNIFORM_WORD.debugFlags] = 1;
+}
 
 /** Pack the scene-common Uniforms struct. Per-batch fields (sample_base at
- * u32 word 18, sample_count at 19) are written by the caller per dispatch. */
+ * u32 word 18, sample_count at 19) are written by the caller per dispatch;
+ * the microscope's debug words (24–26) default to disabled. */
 export function buildUniformData(
   packed: PackedScene,
   camera: PinholeCameraSpec,
@@ -85,6 +116,41 @@ export function createSceneBuffers(device: GPUDevice, packed: PackedScene): Scen
     cie: createStorageWithData(device, packed.cieData),
     spectrum: createStorageWithData(device, packed.spectrumData),
   };
+}
+
+/** Create a trace buffer sized for `maxDepth` (path microscope). */
+export function createTraceBuffer(device: GPUDevice, maxDepth: number): GPUBuffer {
+  return device.createBuffer({
+    size: traceBufferBytes(maxDepth),
+    usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST | GPUBufferUsage.COPY_SRC,
+  });
+}
+
+/** Poison the trace buffer before a traced dispatch (milestone-0 lesson:
+ * unwritten lanes must be detectable, not zero-plausible). */
+export function poisonTraceBuffer(device: GPUDevice, buffer: GPUBuffer, maxDepth: number): void {
+  device.queue.writeBuffer(buffer, 0, poisonTraceData(maxDepth));
+}
+
+/** Read a trace buffer back after a traced dispatch. */
+export async function readTraceBuffer(
+  device: GPUDevice,
+  buffer: GPUBuffer,
+  maxDepth: number,
+): Promise<Float32Array> {
+  const byteLength = traceBufferBytes(maxDepth);
+  const staging = device.createBuffer({
+    size: byteLength,
+    usage: GPUBufferUsage.COPY_DST | GPUBufferUsage.MAP_READ,
+  });
+  const encoder = device.createCommandEncoder();
+  encoder.copyBufferToBuffer(buffer, 0, staging, 0, byteLength);
+  device.queue.submit([encoder.finish()]);
+  await staging.mapAsync(GPUMapMode.READ);
+  const data = new Float32Array(staging.getMappedRange().slice(0));
+  staging.unmap();
+  staging.destroy();
+  return data;
 }
 
 /** Read a film buffer: (X, Y, Z, sampleCount) per pixel, row-major. */

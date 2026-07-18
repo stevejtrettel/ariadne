@@ -4,7 +4,7 @@
 // per-sample body is also the exact contract the GPU raygen/film stages must
 // reproduce.
 
-import { HashProvider, SampleStream } from '../sampling';
+import { HashProvider, RecordingProvider, SampleStream } from '../sampling';
 import {
   pathWavelengths,
   uniformDistribution,
@@ -15,6 +15,8 @@ import {
 import { PinholeCamera } from '../endpoints/camera';
 import { Film } from './film';
 import { tracePath } from './integrator';
+import { TranscriptBuilder } from './transcript';
+import type { PathObserver, PathTranscript } from './transcript';
 import type { PinholeCameraSpec } from '../endpoints/camera';
 import type { Scene } from './scene';
 
@@ -28,7 +30,11 @@ export interface RenderOptions {
 
 /** Render one sample of one pixel into the film — the per-sample contract in
  * one place, shared by the batch renderer, the progressive browser page, and
- * (as a specification) the GPU raygen/film stages. */
+ * (as a specification) the GPU raygen/film stages.
+ *
+ * The optional path observer is the microscope seam (design/07): when
+ * present, the provider is wrapped in a RecordingProvider and every path
+ * decision is reported as it is made. Absent, nothing changes (hash-gated). */
 export function renderSample(
   scene: Scene,
   camera: PinholeCamera,
@@ -38,22 +44,27 @@ export function renderSample(
   py: number,
   sampleIndex: number,
   options: Pick<RenderOptions, 'width' | 'height' | 'maxDepth' | 'seed'>,
+  pathObserver?: PathObserver,
 ): void {
-  const provider = new HashProvider({
+  const key = {
     pixelX: px,
     pixelY: py,
     sampleIndex,
     seed: options.seed,
-  });
-  const stream = new SampleStream(provider);
+  };
+  const provider = new HashProvider(key);
+  const recording = pathObserver ? new RecordingProvider(provider) : null;
+  const stream = new SampleStream(recording ?? provider);
   const [jx, jy] = stream.film();
   const wavelengthU = stream.wavelength();
   const lambdas = pathWavelengths(wavelengthU);
   const ray = camera.generateRay(px, py, options.width, options.height, [jx, jy]);
-  const radiance = tracePath(scene, ray, stream, lambdas, options.maxDepth);
   // The spectral estimator's wavelength division (design/04): divide by
   // Σₖ p(λᵏ) through the distribution seam.
   const pdfSum = wavelengthPdfSum(uniformDistribution, wavelengthU);
+  pathObserver?.sampleBegin?.(key, ray, lambdas, pdfSum);
+  const radiance = tracePath(scene, ray, stream, lambdas, options.maxDepth, pathObserver);
+  pathObserver?.sampleEnd?.(radiance, recording?.transcript ?? []);
   const weighted: [number, number, number, number] = [
     radiance[0] / pdfSum,
     radiance[1] / pdfSum,
@@ -61,6 +72,25 @@ export function renderSample(
     radiance[3] / pdfSum,
   ];
   film.splat(px, py, xyzContribution(observer, lambdas, weighted));
+}
+
+/** The microscope's CPU side: trace one sample through `renderSample` (the
+ * real per-sample contract, not a re-derivation) with a TranscriptBuilder
+ * attached, and return the finished transcript. The film splat lands in a
+ * scratch film and is discarded. */
+export function transcribeSample(
+  scene: Scene,
+  camera: PinholeCamera,
+  observer: CieObserver,
+  px: number,
+  py: number,
+  sampleIndex: number,
+  options: Pick<RenderOptions, 'width' | 'height' | 'maxDepth' | 'seed'>,
+): PathTranscript {
+  const builder = new TranscriptBuilder();
+  const scratch = new Film(options.width, options.height);
+  renderSample(scene, camera, observer, scratch, px, py, sampleIndex, options, builder);
+  return builder.transcript;
 }
 
 export function renderScene(

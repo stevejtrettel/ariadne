@@ -16,8 +16,12 @@ fn geometry_miss() -> GeometryHit {
   return GeometryHit(-1.0, vec3f(0.0), vec3f(0.0));
 }
 
-// Standard quadratic in t for |o + t·d − c|² = r², d unit. From-inside hits
-// return the far root with the outward normal, as the CPU twin does.
+// Quadratic in t for |o + t·d − c|² = r², d unit — stable form (design/08;
+// pbrt-v4): discriminant via the closest-approach vector as (r+|v|)(r−|v|)
+// (the naive b²−c cancels catastrophically at scene-scale |oc| — experiment
+// 004's 1.7e-3), q-formula roots, and the hit point reprojected onto the
+// sphere (~2 ulp off-surface error regardless of ray length). From-inside
+// hits return the far root with the outward normal, as the CPU twin does.
 fn intersect_sphere(
   center: vec3f,
   radius: f32,
@@ -28,19 +32,31 @@ fn intersect_sphere(
   let oc = ray_origin - center;
   let b = dot(oc, ray_direction);
   let c = dot(oc, oc) - radius * radius;
-  let discriminant = b * b - c;
+  let v = oc - ray_direction * b;
+  let v_length = length(v);
+  let discriminant = (radius + v_length) * (radius - v_length);
   if (discriminant < 0.0) {
     return geometry_miss();
   }
-  let sqrt_d = sqrt(discriminant);
-  var t = -b - sqrt_d;
+  var q = -(b + sqrt(discriminant));
+  if (b < 0.0) {
+    q = -(b - sqrt(discriminant));
+  }
+  let t0 = q;
+  var t1 = q;
+  if (q != 0.0) {
+    t1 = c / q;
+  }
+  var t = min(t0, t1);
   if (t < t_min) {
-    t = -b + sqrt_d;
+    t = max(t0, t1);
   }
   if (t < t_min) {
     return geometry_miss();
   }
-  let position = ray_origin + ray_direction * t;
+  let along = ray_origin + ray_direction * t;
+  let spoke = along - center;
+  let position = center + spoke * (radius / length(spoke));
   return GeometryHit(t, position, (position - center) * (1.0 / radius));
 }
 
@@ -76,7 +92,10 @@ fn intersect_triangle(
   if (t < t_min) {
     return geometry_miss();
   }
-  return GeometryHit(t, ray_origin + ray_direction * t, normalize(cross(e1, e2)));
+  // Hit point from the barycentrics, base vertex added last (design/08):
+  // component error scales with vertex coordinates, not ray length — the
+  // coordinate-plane exactness the origin offset's near-zero branch needs.
+  return GeometryHit(t, (e1 * u + e2 * v) + v0, normalize(cross(e1, e2)));
 }
 
 // A quad is two triangles — exact for the measured, non-planar Cornell quads.

@@ -53,6 +53,24 @@ Unidirectional spectral path tracing with next event estimation and MIS
   (hero + rotation), radiance per lane, divided by the wavelength-pdf sum
   through the distribution seam at film time.
 
+## The path microscope's CPU side (design/07)
+
+Two additions ride the reference without disturbing it (hash-gated
+bit-identity):
+
+- **`transcript.ts`** — the `PathTranscript` type (the biography of one path:
+  hits, densities _with their measures_, delta comparands, roulette, terminal
+  cause) and the `PathObserver` hooks threaded through `tracePath` /
+  `renderSample`. Every recorded value is one the integrator computed anyway;
+  an absent observer changes nothing. `transcribeSample` produces a
+  transcript through the real per-sample contract; the `RecordingProvider`
+  axis transcript rides along. The engine's GPU trace decodes into the same
+  type — this file is the bridge's shared vocabulary.
+- **`compare-transcripts.ts`** — the fork protocol (design/06 part 2):
+  structural comparands in decision order until the first fork, then the
+  forking comparand with both sides' values and f32 ulp gap; pre-fork field
+  diffs at the measured parity scales. Machine-blind by construction.
+
 ## Conventions
 
 Russian roulette starts at bounce 3, survival = clamp(max lane of throughput,

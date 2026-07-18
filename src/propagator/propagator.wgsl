@@ -11,7 +11,12 @@
 
 // ---- euclidean.ts twin ------------------------------------------------------
 
-const ORIGIN_EPSILON: f32 = 1e-3;
+// Origin offset (design/08, Wächter–Binder): ±OFFSET_INT_ULPS integer ulps
+// per component along the normal, absolute fallback near zero. f32-specified
+// — the CPU twin computes the identical f32 quantity (fround discipline).
+const OFFSET_INT_ULPS: f32 = 256.0;
+const OFFSET_ORIGIN_BOUND: f32 = 1.0 / 32.0;
+const OFFSET_FLOAT_SCALE: f32 = 1.0 / 65536.0;
 
 struct Connection {
   valid: u32,
@@ -38,6 +43,24 @@ fn propagator_area_to_solid_angle(distance: f32, cos_theta: f32) -> f32 {
   return (distance * distance) / cos_theta;
 }
 
+fn offset_origin_component(p: f32, n: f32) -> f32 {
+  if (abs(p) < OFFSET_ORIGIN_BOUND) {
+    return p + OFFSET_FLOAT_SCALE * n;
+  }
+  let ulps = i32(OFFSET_INT_ULPS * n);
+  var bits = bitcast<i32>(p);
+  if (p < 0.0) {
+    bits -= ulps;
+  } else {
+    bits += ulps;
+  }
+  return bitcast<f32>(bits);
+}
+
 fn propagator_offset_origin(position: vec3f, normal: vec3f) -> vec3f {
-  return position + normal * ORIGIN_EPSILON;
+  return vec3f(
+    offset_origin_component(position.x, normal.x),
+    offset_origin_component(position.y, normal.y),
+    offset_origin_component(position.z, normal.z),
+  );
 }

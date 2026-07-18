@@ -9,9 +9,13 @@ fn bounce_main(@builtin(global_invocation_id) gid: vec3u) {
     return;
   }
   let rec = queue_load(i);
-  let hit = intersect_scene(rec_position(rec), rec_direction(rec), ORIGIN_EPSILON);
+  let hit = intersect_scene(rec_position(rec), rec_direction(rec), 0.0);
   if (hit.t < 0.0) {
-    return; // open sky
+    // open sky — the microscope must see the miss (a hit/miss fork site).
+    if (trace_active(rec_pixel(rec), rec_sample_index(rec))) {
+      trace_miss(rec_bounce(rec));
+    }
+    return;
   }
   shade_and_extend(rec, hit);
 }

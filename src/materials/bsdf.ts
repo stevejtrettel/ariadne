@@ -26,6 +26,14 @@ export type BsdfSample =
       /** The full throughput factor of the delta interaction (f·cos collapsed
        * with the delta — dimensionless), per lane. */
       readonly weight: Spectral4;
+      /** Which delta lobe fired — diagnostic identity for the path
+       * transcript (design/07); no arithmetic consumes it. */
+      readonly lobe: 'mirror' | 'reflect' | 'transmit';
+      /** The lobe-selection comparands, when a stochastic lobe choice was
+       * made (the dielectric's u < F): the exact values compared. Null for
+       * single-lobe materials. */
+      readonly uLobe: number | null;
+      readonly fresnelF: number | null;
     };
 
 export interface BsdfEvaluation {
@@ -120,6 +128,9 @@ export class Mirror implements Material {
       kind: 'delta',
       direction: reflect(wo, normal),
       weight: evalSpectral4(this.reflectance, lambdas),
+      lobe: 'mirror',
+      uLobe: null,
+      fresnelF: null,
     };
   }
 
@@ -185,12 +196,22 @@ export class Dielectric implements Material {
     const F = fresnelDielectric(cosI, etaRel);
     const tint = evalSpectral4(this.tint, lambdas);
     if (uLobe < F) {
-      return { kind: 'delta', direction: reflect(wo, n), weight: tint };
+      return {
+        kind: 'delta',
+        direction: reflect(wo, n),
+        weight: tint,
+        lobe: 'reflect',
+        uLobe,
+        fresnelF: F,
+      };
     }
     return {
       kind: 'delta',
       direction: refractDirection(wo, n, cosI, etaRel),
       weight: scaleSpectral4(tint, 1 / (etaRel * etaRel)),
+      lobe: 'transmit',
+      uLobe,
+      fresnelF: F,
     };
   }
 

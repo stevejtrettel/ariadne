@@ -32,6 +32,16 @@ Contents:
   scalar previous-pdf state (exact under the collapse commitment, with priced
   upgrade paths for media/fluorescence), the shared ray/hit record shape, and the
   reconstruction list. Layout deferred to experiment 002.
+- `07-path-microscope.md` — the single-path replay instrument and the fork
+  protocol (implemented 2026-07-17; both named targets dissected in
+  experiment 007 — one shared mechanism, the ORIGIN_EPSILON comparand).
+  Completed milestone 1's replay checklist item.
+- `08-robust-offsets.md` — retiring ORIGIN_EPSILON (Accepted, implemented
+  2026-07-17/18): stable reprojecting sphere intersection, barycentric quad
+  hit points, R2 reconstruction-by-re-intersection, the scale-invariant
+  f32-specified Wächter–Binder origin offset, t_min → 0, relative shadow
+  margin. Accepted by experiment 008: both 007 anomalies closed, the
+  same-seed bridge tightened ~150×.
 - `06-cpu-gpu-twin.md` — the permanent CPU/GPU twinning: the role taxonomy of
   `src/` (domain modules / reference / engine / probes, defined by admission
   tests), the precision policy (f64 oracle, f32-specified decision inputs), the

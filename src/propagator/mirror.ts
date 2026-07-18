@@ -129,9 +129,14 @@ fn apply(in_base: u32, out_base: u32) {
         expected: new Float64Array(jacobianExp),
       },
       {
+        // The W-B offset is f32-specified (design/08): the CPU computes the
+        // identical f32 quantity, so this is an ulp-tier contract like the
+        // wavelength map — the integer-ulp path should be bit-exact; the
+        // near-zero fallback path may contract to FMA (experiment 003's
+        // mechanism), hence the small bound.
         name: 'offset_origin',
-        tier: 'relative',
-        tolerance: 1e-6,
+        tier: 'ulp',
+        maxUlpBound: 2,
         inputStride: 2,
         wgslApply: `
 fn apply(in_base: u32, out_base: u32) {

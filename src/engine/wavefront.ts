@@ -12,6 +12,8 @@ import r2Wgsl from './r2-wavefront.wgsl?raw';
 import setupWgsl from './setup.wgsl?raw';
 
 import type { PinholeCameraSpec } from '../endpoints/camera';
+import type { Vec3 } from '../geometry/vec';
+import type { PathTranscript } from '../reference/transcript';
 import { assembleShader } from './assemble';
 import type { DeviceContext } from './device';
 import { PATH_RECORD, emitRecordWgsl, queueStreamBytes, type RecordLayout } from './record-layout';
@@ -20,9 +22,14 @@ import {
   UNIFORM_BYTES,
   buildUniformData,
   createSceneBuffers,
+  createTraceBuffer,
+  poisonTraceBuffer,
   readFilmBuffer,
+  readTraceBuffer,
+  setDebugTarget,
   type RenderOptions,
 } from './render-shared';
+import { decodeTrace } from './trace-layout';
 import type { PackedScene } from './scene-pack';
 
 export type WavefrontVariant = 'r1' | 'r2';
@@ -43,6 +50,8 @@ export class WavefrontRenderer {
     private readonly uniformBuffer: GPUBuffer,
     private readonly uniformData: ArrayBuffer,
     private readonly filmBuffer: GPUBuffer,
+    private readonly traceBuffer: GPUBuffer,
+    private readonly cameraPosition: Vec3,
     private readonly queues: Queue[],
     private readonly argsBuffer: GPUBuffer,
     private readonly pipelines: Record<string, GPUComputePipeline>,
@@ -90,6 +99,7 @@ export class WavefrontRenderer {
       size: capacity * 16,
       usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST | GPUBufferUsage.COPY_SRC,
     });
+    const traceBuffer = createTraceBuffer(device, options.maxDepth);
 
     // --- Explicit layouts (shared across all render pipelines).
     const compute = GPUShaderStage.COMPUTE;
@@ -98,6 +108,7 @@ export class WavefrontRenderer {
         { binding: 0, visibility: compute, buffer: { type: 'uniform' } },
         { binding: 1, visibility: compute, buffer: STORAGE_RO },
         { binding: 2, visibility: compute, buffer: STORAGE_RW },
+        { binding: 3, visibility: compute, buffer: STORAGE_RW },
       ],
     });
     const bgl1 = device.createBindGroupLayout({
@@ -169,6 +180,7 @@ export class WavefrontRenderer {
         { binding: 0, resource: { buffer: uniformBuffer } },
         { binding: 1, resource: { buffer: scene.prims } },
         { binding: 2, resource: { buffer: filmBuffer } },
+        { binding: 3, resource: { buffer: traceBuffer } },
       ],
     });
     const bg1 = device.createBindGroup({
@@ -232,6 +244,8 @@ export class WavefrontRenderer {
       uniformBuffer,
       uniformData,
       filmBuffer,
+      traceBuffer,
+      camera.position,
       queues,
       argsBuffer,
       pipelines,
@@ -239,6 +253,27 @@ export class WavefrontRenderer {
       queueGroups,
       setupGroups,
     );
+  }
+
+  /** The path microscope's GPU side (design/07): point the debug uniform at
+   * one (pixel, sample), render that sample's wave over a poisoned trace
+   * buffer, and decode the dump into the shared transcript type. */
+  async traceSample(px: number, py: number, sampleIndex: number): Promise<PathTranscript> {
+    setDebugTarget(this.uniformData, {
+      pixelX: px,
+      pixelY: py,
+      sampleIndex,
+      width: this.options.width,
+    });
+    poisonTraceBuffer(this.ctx.device, this.traceBuffer, this.options.maxDepth);
+    this.renderWave(sampleIndex);
+    const raw = await readTraceBuffer(this.ctx.device, this.traceBuffer, this.options.maxDepth);
+    setDebugTarget(this.uniformData, null);
+    return decodeTrace(raw, {
+      key: { pixelX: px, pixelY: py, sampleIndex, seed: this.options.seed },
+      cameraOrigin: this.cameraPosition,
+      maxDepth: this.options.maxDepth,
+    });
   }
 
   /** Render one wave: one sample per pixel at `sampleIndex`, the whole

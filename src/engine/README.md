@@ -40,4 +40,17 @@ flag.
   the reference integrator's structural twin in one kernel, verified against
   it by experiment 005 (same-seed per-pixel agreement at f32-arithmetic
   scale). Not a candidate architecture — the baseline-cost vehicle.
-- (next) R1/R2 wavefront stages, queues, the record-layout utility's output.
+- `record-layout.ts` + `path-record.wgsl` — the design/05 record: the
+  TS-side byte-offset authority emitting the WGSL queue-access snippet (AoS
+  adopted, experiment 002), and the hand-written semantic lane accessors.
+- `wavefront.ts` + `raygen.wgsl` / `wavefront-shade.wgsl` /
+  `r1-wavefront.wgsl` / `r2-wavefront.wgsl` / `setup.wgsl` — the wavefront
+  renderers (design/03): records-in-queues, double-buffered, setup-kernel →
+  indirect-dispatch chains; R1 (fused, the adopted default per experiment 001) and R2 (split intersect/shade) share one shade core.
+- `render-shared.ts` + `scene-common.wgsl` — shared host plumbing and the
+  kernel-side scene layer (uniforms, packed-scene decode, film).
+- `trace-layout.ts` + `trace.wgsl` — the path microscope's dump (design/07):
+  a poisoned per-path trace buffer written by guarded single-writer vec4
+  records in all three R-ladder kernels, decoded host-side into the shared
+  `PathTranscript` type (reference/transcript.ts). `traceSample(px, py, s)`
+  on both renderer classes; zero cost when the debug uniform is clear.

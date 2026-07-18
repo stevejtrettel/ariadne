@@ -85,3 +85,16 @@ Contents:
   per-pixel agreement at f32-arithmetic scale (1e-4 / 3.7e-7), isolated
   threshold divergence bounded at 0.17, zero acne (the 004 bound correctly
   predicted the system-level outcome). First GPU light.
+- `007-path-microscope.md` — the microscope's first dissections: both named
+  anomalies (R2 dark pixel, glass firefly) reduce to **one mechanism** —
+  ORIGIN_EPSILON commensurate with f32 hit-position error at scene scale
+  (spurious self-occlusion / phantom re-entry). Both predictions wrong; the
+  epsilon decision is now forced; the census gains the epsilon comparand as
+  its dominant class.
+- `008-robust-offsets.md` — design/08's acceptance: both 007 anomalies
+  **closed at their comparands** (0 forks, radΔ ~1e-6), sphere parity
+  tightened 60× (1.7e-3 → 2.8e-5), the same-seed bridge tightened ~150×
+  (image mean rel 1e-4 → 7e-7 — the naive intersector _was_ the "noise
+  floor"), the f32-specified offset bit-exact. Two draft claims ("quads
+  as-is", "R2 reprojection optional") proven wrong mid-run by the battery
+  and revised on purpose; hashes re-baselined (documented event).

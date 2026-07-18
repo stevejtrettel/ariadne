@@ -5,7 +5,22 @@
 
 export { Film } from './film';
 export { tracePath, intersectScene } from './integrator';
-export { renderScene, renderSample } from './render';
+export { renderScene, renderSample, transcribeSample } from './render';
 export type { RenderOptions } from './render';
 export { buildCornellBox, buildBallOnPlane } from './scene';
 export type { Scene, Primitive, CornellData } from './scene';
+export { TranscriptBuilder } from './transcript';
+export { compareTranscripts, ulpDiff32 } from './compare-transcripts';
+export type { Fork, ForkKind, ForkReport, FieldDiff, CompareOptions } from './compare-transcripts';
+export type {
+  PathTranscript,
+  PathObserver,
+  BounceTranscript,
+  HitTranscript,
+  EmissiveTranscript,
+  NeeTranscript,
+  EventTranscript,
+  RouletteTranscript,
+  TerminalKind,
+  Lambda4,
+} from './transcript';

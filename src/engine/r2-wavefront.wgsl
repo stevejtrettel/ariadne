@@ -11,9 +11,13 @@ fn intersect_main(@builtin(global_invocation_id) gid: vec3u) {
     return;
   }
   let rec = queue_load(i);
-  let hit = intersect_scene(rec_position(rec), rec_direction(rec), ORIGIN_EPSILON);
+  let hit = intersect_scene(rec_position(rec), rec_direction(rec), 0.0);
   if (hit.t < 0.0) {
-    return; // open sky: misses die here, in place
+    // open sky: misses die here, in place — traced (a hit/miss fork site).
+    if (trace_active(rec_pixel(rec), rec_sample_index(rec))) {
+      trace_miss(rec_bounce(rec));
+    }
+    return;
   }
   queue_append(record_with_hit(rec, hit.t, hit.prim, hit.second_triangle));
 }
@@ -25,10 +29,15 @@ fn shade_main(@builtin(global_invocation_id) gid: vec3u) {
     return;
   }
   let rec = queue_load(i);
-  let t = rec_hit_t(rec);
   let prim = rec_hit_prim(rec);
   let second = rec_hit_second_triangle(rec);
-  let position = rec_position(rec) + rec_direction(rec) * t;
-  let normal = prim_normal(prim, position, second);
-  shade_and_extend(rec, SceneHit(t, position, normal, prim, second));
+  // Reconstruction is re-intersection of the known primitive (design/08):
+  // same origin, direction, and arithmetic as the intersect stage, so the
+  // result is bitwise its hit — including the barycentric-accurate position
+  // the origin offset's near-zero branch requires. The former
+  // origin + t·direction reconstruction carried ~t·ε absolute error and
+  // broke NEE self-occlusion on the coordinate-plane quads the moment
+  // t_min stopped masking it (experiment 008's second mid-run finding).
+  let hit = intersect_prim(prim, rec_position(rec), rec_direction(rec), 0.0);
+  shade_and_extend(rec, SceneHit(hit.t, hit.position, hit.normal, prim, second));
 }

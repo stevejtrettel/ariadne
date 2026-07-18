@@ -21,7 +21,13 @@ assumptions.
   to supply (docs/overview/03), never inline arithmetic in an estimator.
 - **`offsetOrigin(position, normal)`** — the self-intersection escape. Owned
   here because "offset along the normal" is itself a straight-space idiom;
-  a curved propagator offsets along the geodesic's initial data.
+  a curved propagator offsets along the geodesic's initial data. The
+  Euclidean occupant implements the Wächter–Binder scale-invariant offset
+  (design/08): ±256 integer ulps per component along the normal, absolute
+  fallback near coordinate planes. **f32-specified** (design/06 precision
+  policy) — both twins compute the identical f32 quantity, measured
+  bit-exact across the bridge (experiment 008), so spawn origins are shared
+  exactly and cannot themselves fork a path.
 
 ## What is deliberately not in the contract yet
 
