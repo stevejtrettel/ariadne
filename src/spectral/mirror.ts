@@ -112,7 +112,7 @@ export function spectralMirrorSuite(data: {
         tier: 'ulp',
         maxUlpBound: 1,
         wgslApply:
-          'fn apply(input: vec4f) -> vec4f { return vec4f(hero_wavelength(input.x), 0.0, 0.0, 0.0); }',
+          'fn apply(in_base: u32, out_base: u32) { parity_out[out_base] = vec4f(hero_wavelength(parity_in[in_base].x), 0.0, 0.0, 0.0); }',
         inputs: heroInputs,
         expected: heroExpected,
       },
@@ -120,7 +120,8 @@ export function spectralMirrorSuite(data: {
         name: 'path_wavelengths (f32-specified, measured ≤2 ulp)',
         tier: 'ulp',
         maxUlpBound: 2,
-        wgslApply: 'fn apply(input: vec4f) -> vec4f { return path_wavelengths(input.x); }',
+        wgslApply:
+          'fn apply(in_base: u32, out_base: u32) { parity_out[out_base] = path_wavelengths(parity_in[in_base].x); }',
         inputs: pathInputs,
         expected: pathExpected,
       },
@@ -129,7 +130,7 @@ export function spectralMirrorSuite(data: {
         tier: 'relative',
         tolerance: 1e-6,
         wgslApply:
-          'fn apply(input: vec4f) -> vec4f { return vec4f(wavelength_pdf_sum(input.x), 0.0, 0.0, 0.0); }',
+          'fn apply(in_base: u32, out_base: u32) { parity_out[out_base] = vec4f(wavelength_pdf_sum(parity_in[in_base].x), 0.0, 0.0, 0.0); }',
         inputs: heroInputs,
         expected: pdfExpected,
       },
@@ -138,7 +139,7 @@ export function spectralMirrorSuite(data: {
         tier: 'relative',
         tolerance: 1e-5,
         wgslApply:
-          'fn apply(input: vec4f) -> vec4f { return vec4f(spectrum_at(input.x, u32(input.y), u32(input.z)), 0.0, 0.0, 0.0); }',
+          'fn apply(in_base: u32, out_base: u32) { let c = parity_in[in_base]; parity_out[out_base] = vec4f(spectrum_at(c.x, u32(c.y), u32(c.z)), 0.0, 0.0, 0.0); }',
         inputs: new Float32Array(spectrumCases),
         expected: new Float64Array(spectrumTruth),
         tables: [spectrumTable],
@@ -147,7 +148,8 @@ export function spectralMirrorSuite(data: {
         name: 'cie_at (1 nm observer)',
         tier: 'relative',
         tolerance: 1e-5,
-        wgslApply: 'fn apply(input: vec4f) -> vec4f { return vec4f(cie_at(input.x), 0.0); }',
+        wgslApply:
+          'fn apply(in_base: u32, out_base: u32) { parity_out[out_base] = vec4f(cie_at(parity_in[in_base].x), 0.0); }',
         inputs: cieInputs,
         expected: cieExpected,
         tables: [cieTable],

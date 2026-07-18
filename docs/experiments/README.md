@@ -70,3 +70,7 @@ Contents:
 - `003-spectral-twin-parity.md` — the first twin-parity run: the wavelength map
   measured at ≤1–2 ulp (not bit-exact — prediction wrong, fallback posture
   absorbed it), tolerance twins far inside their gates.
+- `004-phase2-twin-parity.md` — geometry/propagator/materials/endpoints twins:
+  all pass; sphere intersection at scene scale measured at 1.7e-3 (the
+  shadow-acne mechanism quantified — feeds R0's epsilon decision), and
+  near-coincident connect at 3.2% (the origin-rebasing datum).

@@ -2,10 +2,18 @@
 // and in the JSON box for transcription into docs/design/02-platform-probes.md.
 
 import spectralWgsl from '../spectral/spectral.wgsl?raw';
+import geometryWgsl from '../geometry/geometry.wgsl?raw';
+import propagatorWgsl from '../propagator/propagator.wgsl?raw';
+import materialsWgsl from '../materials/materials.wgsl?raw';
+import endpointsWgsl from '../endpoints/endpoints.wgsl?raw';
 import reflectanceCsv from '../../data/cornell-box/reflectance.csv?raw';
 import lightEmissionCsv from '../../data/cornell-box/light-emission.csv?raw';
 import cieCsv from '../../data/cie/CIE_xyz_1931_2deg.csv?raw';
 import { spectralMirrorSuite } from '../spectral/mirror';
+import { geometryMirrorSuite } from '../geometry/mirror';
+import { propagatorMirrorSuite } from '../propagator/mirror';
+import { materialsMirrorSuite } from '../materials/mirror';
+import { endpointsMirrorSuite } from '../endpoints/mirror';
 import { acquireDevice, type DeviceContext } from './harness/device';
 import { runMirrorSuite } from './harness/parity';
 import { Reporter } from './harness/report';
@@ -52,6 +60,19 @@ async function main(): Promise<void> {
           r,
           spectralMirrorSuite({ spectralWgsl, reflectanceCsv, lightEmissionCsv, cieCsv }),
         ),
+    ],
+    ['Parity — geometry twin', (c, r) => runMirrorSuite(c, r, geometryMirrorSuite(geometryWgsl))],
+    [
+      'Parity — propagator twin',
+      (c, r) => runMirrorSuite(c, r, propagatorMirrorSuite(propagatorWgsl)),
+    ],
+    [
+      'Parity — materials twin',
+      (c, r) => runMirrorSuite(c, r, materialsMirrorSuite(materialsWgsl)),
+    ],
+    [
+      'Parity — endpoints twin',
+      (c, r) => runMirrorSuite(c, r, endpointsMirrorSuite(endpointsWgsl)),
     ],
   ];
 

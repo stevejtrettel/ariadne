@@ -26,12 +26,20 @@ export interface MirrorCase {
   /** Ulp-tier gate: pass iff every value is within this many f32 ulps of the
    * (f32-representable) CPU truth. */
   readonly maxUlpBound?: number;
-  /** WGSL defining `fn apply(input: vec4f) -> vec4f`, calling library code. */
+  /** WGSL defining `fn apply(base: u32)` which reads its case's inputs from
+   * `parity_in[base + j]` and writes results to `parity_out[base_out + j]`
+   * via the provided `emit(base_out, j, value)`-style direct stores — see
+   * wrapperKernel. Signature: `fn apply(in_base: u32, out_base: u32)`. */
   readonly wgslApply: string;
-  /** n × vec4 packed inputs. */
+  /** vec4s of input per case (default 1). */
+  readonly inputStride?: number;
+  /** vec4s of output per case (default 1). */
+  readonly outputStride?: number;
+  /** n·inputStride × vec4 packed inputs. */
   readonly inputs: Float32Array;
-  /** n × vec4 packed CPU truths (f64; exact-tier values must already be
-   * f32-representable — the f32-specified functions guarantee this). */
+  /** n·outputStride × vec4 packed CPU truths (f64; exact/ulp-tier values must
+   * already be f32-representable — the f32-specified functions guarantee
+   * this). */
   readonly expected: Float64Array;
   /** Tables this case's `apply` statically uses — exactly those, since the
    * auto pipeline layout only contains referenced bindings. */
@@ -47,7 +55,7 @@ export interface MirrorSuite {
 
 const NAN_POISON = 0x7fc00000;
 
-function wrapperKernel(wgslApply: string): string {
+function wrapperKernel(wgslApply: string, inputStride: number, outputStride: number): string {
   return `
 @group(0) @binding(0) var<storage, read> parity_in: array<vec4f>;
 @group(0) @binding(1) var<storage, read_write> parity_out: array<vec4f>;
@@ -57,8 +65,8 @@ ${wgslApply}
 @compute @workgroup_size(64)
 fn main(@builtin(global_invocation_id) gid: vec3u) {
   let i = gid.x;
-  if (i >= arrayLength(&parity_in)) { return; }
-  parity_out[i] = apply(parity_in[i]);
+  if (i * ${inputStride}u >= arrayLength(&parity_in)) { return; }
+  apply(i * ${inputStride}u, i * ${outputStride}u);
 }
 `;
 }
@@ -77,23 +85,33 @@ export async function runMirrorSuite(
 ): Promise<boolean> {
   let allPass = true;
   for (const testCase of suite.cases) {
-    const n = testCase.inputs.length / 4;
+    const inputStride = testCase.inputStride ?? 1;
+    const outputStride = testCase.outputStride ?? 1;
+    const n = testCase.inputs.length / 4 / inputStride;
     const module = ctx.device.createShaderModule({
-      code: assembleShader([...suite.library, wrapperKernel(testCase.wgslApply)]),
+      code: assembleShader([
+        ...suite.library,
+        wrapperKernel(testCase.wgslApply, inputStride, outputStride),
+      ]),
     });
     const pipeline = ctx.device.createComputePipeline({
       layout: 'auto',
       compute: { module, entryPoint: 'main' },
     });
 
+    const outputWords = n * outputStride * 4;
     const inputBuffer = createBufferWithData(ctx, testCase.inputs, GPUBufferUsage.STORAGE);
     const outputBuffer = createZeroBuffer(
       ctx,
-      n * 16,
+      outputWords * 4,
       GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_SRC,
     );
     // Poison: a broken variant must read back NaN, never stale zeros.
-    ctx.device.queue.writeBuffer(outputBuffer, 0, new Uint32Array(n * 4).fill(NAN_POISON).buffer);
+    ctx.device.queue.writeBuffer(
+      outputBuffer,
+      0,
+      new Uint32Array(outputWords).fill(NAN_POISON).buffer,
+    );
 
     const bindGroup0 = ctx.device.createBindGroup({
       layout: pipeline.getBindGroupLayout(0),
@@ -122,7 +140,7 @@ export async function runMirrorSuite(
     pass.end();
     ctx.device.queue.submit([encoder.finish()]);
 
-    const actualBits = await readbackU32(ctx, outputBuffer, n * 16);
+    const actualBits = await readbackU32(ctx, outputBuffer, outputWords * 4);
     const actual = new Float32Array(actualBits.buffer);
 
     let mismatches = 0;
@@ -131,7 +149,7 @@ export async function runMirrorSuite(
     let maxRel = 0;
     const expectedF32 = new Float32Array(1);
     const expectedBits = new Uint32Array(expectedF32.buffer);
-    for (let i = 0; i < n * 4; i++) {
+    for (let i = 0; i < outputWords; i++) {
       const cpu = testCase.expected[i]!;
       const gpu = actual[i]!;
       if (testCase.tier === 'exact' || testCase.tier === 'ulp') {

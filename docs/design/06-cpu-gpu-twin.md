@@ -1,9 +1,9 @@
 # 06 — The CPU/GPU Twin: organization, precision, and verification
 
-**Status:** Proposed (drafted 2026-07-17 during milestone-1 build, from the
-conversation that reorganized `src/`; awaiting owner review. Part 2 —
-path-level comparison semantics, the replay bridge proper — is deliberately
-left open until GPU paths exist to compare.)
+**Status:** Accepted (owner approval 2026-07-17, including the measured tier-2
+verdict from experiment 003. Part 2 — path-level comparison semantics, the
+replay bridge proper — is deliberately left open until GPU paths exist to
+compare.)
 
 Every piece of invariant-bearing mathematics in Ariadne exists twice — once in
 TypeScript, once in WGSL — for the life of the project (design/00's standing-
