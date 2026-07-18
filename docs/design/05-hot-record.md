@@ -152,10 +152,13 @@ description (design/00's sanctioned early utility — this table is its input).
 - `bounceFlags` packing: u16 bounce (no maximum-bounce constant anywhere — the
   sampling system promised unlimited) + u16 flags.
 - The reserved lanes stay **named** (`reserved0/1` in the ray record; `t/primId`
-  in the hit record). First claimants on the ray-record side, in order:
-  `etaScale` (if the slice's specular material becomes a transmissive dielectric —
-  scene-concretes decision), then light-sampling context when non-uniform-area
-  lights arrive.
+  in the hit record). The dielectric arrived (experiment 006) **without**
+  claiming its lane: the `etaScale` roulette-variance accumulator is deferred —
+  it is not correctness (the η² factors cancel over closed enter/exit pairs;
+  roulette stays unbiased either way), and the claim collides with R2's hit
+  lanes, a conflict to design deliberately when evidence demands it. Reopen on
+  measured roulette variance in glass-heavy scenes. Next claimant after that:
+  light-sampling context when non-uniform-area lights arrive.
 
 ## Build plan (within milestone 1)
 

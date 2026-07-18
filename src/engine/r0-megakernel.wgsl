@@ -85,11 +85,12 @@ fn trace_path(px: u32, py: u32, sample_index: u32, dir0: vec3f, lambdas: vec4f) 
       }
     }
 
-    // --- Extend the path by BSDF sampling.
-    if (dot(wo, hit.normal) <= 0.0) {
-      break; // back face: the CPU twin's sample() returns null
-    }
+    // --- Extend the path by BSDF sampling. Sidedness is each material's
+    // decision (the dielectric accepts back-face arrivals).
     if (material_kind == MATERIAL_LAMBERTIAN) {
+      if (dot(wo, hit.normal) <= 0.0) {
+        break;
+      }
       let bu = sample_value(px, py, sample_index, bounce_axis(bounce, SLOT_BSDF_U), uni.seed_mix);
       let bv = sample_value(px, py, sample_index, bounce_axis(bounce, SLOT_BSDF_V), uni.seed_mix);
       let direction = lambertian_sample_direction(hit.normal, bu, bv);
@@ -103,15 +104,51 @@ fn trace_path(px: u32, py: u32, sample_index: u32, dir0: vec3f, lambdas: vec4f) 
       prev_was_delta = false;
       prev_bsdf_pdf = pdf;
       ray_direction = direction;
-    } else {
+    } else if (material_kind == MATERIAL_MIRROR) {
+      if (dot(wo, hit.normal) <= 0.0) {
+        break;
+      }
       // Mirror: a delta event — weight, no density.
       throughput *= eval_spectrum4(u32(header0.z), u32(header0.w), lambdas);
       prev_was_delta = true;
       prev_bsdf_pdf = 0.0;
       ray_direction = reflect_about(wo, hit.normal);
+    } else {
+      // Dielectric: reflect with probability F, transmit with 1−F; both
+      // delta. The BsdfLobe axis's first consumer (design/01). Transmission
+      // carries the radiance factor 1/η_rel² (docs/references/materials.md).
+      let cos_o = dot(wo, hit.normal);
+      if (cos_o == 0.0) {
+        break;
+      }
+      let u_lobe = sample_value(px, py, sample_index, bounce_axis(bounce, SLOT_BSDF_LOBE), uni.seed_mix);
+      var n = hit.normal;
+      var eta_rel = prim_vec(hit.prim, 1u).z;
+      if (cos_o < 0.0) {
+        n = -n;
+        eta_rel = 1.0 / eta_rel;
+      }
+      let cos_i = abs(cos_o);
+      let f_r = fresnel_dielectric(cos_i, eta_rel);
+      let tint = eval_spectrum4(u32(header0.z), u32(header0.w), lambdas);
+      if (u_lobe < f_r) {
+        throughput *= tint;
+        ray_direction = reflect_about(wo, n);
+      } else {
+        throughput *= tint * (1.0 / (eta_rel * eta_rel));
+        ray_direction = refract_direction(wo, n, cos_i, eta_rel);
+      }
+      prev_was_delta = true;
+      prev_bsdf_pdf = 0.0;
     }
     prev_vertex = hit.position;
-    ray_origin = propagator_offset_origin(hit.position, hit.normal);
+    // Spawn on the side the new direction leaves through (transmission exits
+    // the back face); reflection-side directions leave this unchanged.
+    var spawn_normal = hit.normal;
+    if (dot(ray_direction, hit.normal) < 0.0) {
+      spawn_normal = -hit.normal;
+    }
+    ray_origin = propagator_offset_origin(hit.position, spawn_normal);
 
     // --- Russian roulette (unbiased: survival compensated in throughput).
     if (bounce >= ROULETTE_START) {

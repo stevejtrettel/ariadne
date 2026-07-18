@@ -91,14 +91,14 @@ fn shade_and_extend(rec: PathRecord, hit: SceneHit) {
   if (bounce + 1u >= uni.max_depth) {
     return;
   }
-  if (dot(wo, hit.normal) <= 0.0) {
-    return; // back face: the CPU twin's sample() returns null
-  }
   var next_direction: vec3f;
   var next_throughput: vec4f;
   var next_prev_delta: bool;
   var next_prev_pdf: f32;
   if (material_kind == MATERIAL_LAMBERTIAN) {
+    if (dot(wo, hit.normal) <= 0.0) {
+      return; // back face: the CPU twin's sample() returns null
+    }
     let bu = sample_value(px, py, sample_index, bounce_axis(bounce, SLOT_BSDF_U), uni.seed_mix);
     let bv = sample_value(px, py, sample_index, bounce_axis(bounce, SLOT_BSDF_V), uni.seed_mix);
     next_direction = lambertian_sample_direction(hit.normal, bu, bv);
@@ -111,11 +111,41 @@ fn shade_and_extend(rec: PathRecord, hit: SceneHit) {
     next_throughput = throughput * f * (cos_theta / pdf);
     next_prev_delta = false;
     next_prev_pdf = pdf;
-  } else {
+  } else if (material_kind == MATERIAL_MIRROR) {
+    if (dot(wo, hit.normal) <= 0.0) {
+      return;
+    }
     next_throughput = throughput * eval_spectrum4(u32(header0.z), u32(header0.w), lambdas);
     next_prev_delta = true;
     next_prev_pdf = 0.0;
     next_direction = reflect_about(wo, hit.normal);
+  } else {
+    // Dielectric: reflect with probability F, transmit with 1−F; both delta.
+    // The BsdfLobe axis's first consumer (design/01). Transmission carries
+    // the radiance factor 1/η_rel² (docs/references/materials.md).
+    let cos_o = dot(wo, hit.normal);
+    if (cos_o == 0.0) {
+      return;
+    }
+    let u_lobe = sample_value(px, py, sample_index, bounce_axis(bounce, SLOT_BSDF_LOBE), uni.seed_mix);
+    var n = hit.normal;
+    var eta_rel = prim_vec(hit.prim, 1u).z;
+    if (cos_o < 0.0) {
+      n = -n;
+      eta_rel = 1.0 / eta_rel;
+    }
+    let cos_i = abs(cos_o);
+    let f_r = fresnel_dielectric(cos_i, eta_rel);
+    let tint = eval_spectrum4(u32(header0.z), u32(header0.w), lambdas);
+    if (u_lobe < f_r) {
+      next_throughput = throughput * tint;
+      next_direction = reflect_about(wo, n);
+    } else {
+      next_throughput = throughput * tint * (1.0 / (eta_rel * eta_rel));
+      next_direction = refract_direction(wo, n, cos_i, eta_rel);
+    }
+    next_prev_delta = true;
+    next_prev_pdf = 0.0;
   }
 
   // --- Russian roulette (unbiased: survival compensated in throughput).
@@ -127,8 +157,14 @@ fn shade_and_extend(rec: PathRecord, hit: SceneHit) {
     next_throughput *= 1.0 / q;
   }
 
+  // Spawn on the side the new direction leaves through (transmission exits
+  // the back face); reflection-side directions leave this unchanged.
+  var spawn_normal = hit.normal;
+  if (dot(next_direction, hit.normal) < 0.0) {
+    spawn_normal = -hit.normal;
+  }
   queue_append(make_record(
-    propagator_offset_origin(hit.position, hit.normal),
+    propagator_offset_origin(hit.position, spawn_normal),
     next_prev_pdf,
     next_direction,
     bounce + 1u,

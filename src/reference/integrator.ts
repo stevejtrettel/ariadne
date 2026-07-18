@@ -170,8 +170,16 @@ export function tracePath(
       }
     }
 
-    // --- Extend the path by BSDF sampling.
-    const bsdfSample = material.sample(wo, hit.normal, lambdas, stream.bsdfDirection(bounce));
+    // --- Extend the path by BSDF sampling. Sidedness is the material's
+    // decision (the dielectric accepts back-face arrivals); the lobe axis is
+    // consumed for every material, used only by multi-lobe ones.
+    const bsdfSample = material.sample(
+      wo,
+      hit.normal,
+      lambdas,
+      stream.bsdfLobe(bounce),
+      stream.bsdfDirection(bounce),
+    );
     if (bsdfSample === null) break;
     if (bsdfSample.kind === 'continuous') {
       const cosTheta = dot(bsdfSample.direction, hit.normal);
@@ -187,8 +195,12 @@ export function tracePath(
       prevBsdfPdf = 0;
     }
     prevVertex = hit.position;
+    // Spawn on the side the new direction leaves through (transmission exits
+    // the back face); for reflection-side directions this is the geometric
+    // normal unchanged, so pre-dielectric scenes are bit-identical.
+    const spawnNormal = dot(bsdfSample.direction, hit.normal) < 0 ? negate(hit.normal) : hit.normal;
     ray = {
-      origin: propagator.offsetOrigin(hit.position, hit.normal),
+      origin: propagator.offsetOrigin(hit.position, spawnNormal),
       direction: bsdfSample.direction,
     };
 

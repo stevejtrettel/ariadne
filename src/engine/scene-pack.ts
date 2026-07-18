@@ -6,7 +6,8 @@
 //
 //   primitives: array<vec4f>, PRIM_STRIDE = 6 vec4s per primitive:
 //     [0] = (kind, materialKind, albedoOffset, albedoCount)
-//     [1] = (emissionOffset, emissionCount, 0, 0)   emissionCount = 0 → none
+//     [1] = (emissionOffset, emissionCount, eta, 0)  emissionCount = 0 → none;
+//           eta is the dielectric's η (0 otherwise)
 //     [2..5] = geometry: sphere → [2] = (center, radius);
 //              quad → [2..5] = (v0..v3, one vertex per vec4, w unused)
 //     Small integers ride as f32 — exact below 2²⁴ (the same argument as the
@@ -19,7 +20,7 @@
 //   cie_data: 471 × (x̄, ȳ, z̄) interleaved, 1 nm from 360 (spectral.wgsl).
 
 import type { QuadGeometry, SphereGeometry } from '../geometry/primitives';
-import { Lambertian, Mirror } from '../materials/bsdf';
+import { Dielectric, Lambertian, Mirror } from '../materials/bsdf';
 import type { Primitive, Scene } from '../reference/scene';
 import type { CieObserver, Spectrum } from '../spectral';
 import { ConstantSpectrum, LAMBDA_MAX, LAMBDA_MIN, TabulatedSpectrum } from '../spectral';
@@ -29,6 +30,7 @@ export const PRIM_KIND_SPHERE = 0;
 export const PRIM_KIND_QUAD = 1;
 export const MATERIAL_LAMBERTIAN = 0;
 export const MATERIAL_MIRROR = 1;
+export const MATERIAL_DIELECTRIC = 2;
 
 export interface PackedScene {
   readonly primitives: Float32Array;
@@ -73,12 +75,17 @@ export function packScene(scene: Scene, observer: CieObserver): PackedScene {
     const base = index * PRIM_STRIDE * 4;
     let materialKind: number;
     let albedo: { offset: number; count: number };
+    let eta = 0;
     if (primitive.material instanceof Lambertian) {
       materialKind = MATERIAL_LAMBERTIAN;
       albedo = spectra.pack(primitive.material.albedo);
     } else if (primitive.material instanceof Mirror) {
       materialKind = MATERIAL_MIRROR;
       albedo = spectra.pack(primitive.material.reflectance);
+    } else if (primitive.material instanceof Dielectric) {
+      materialKind = MATERIAL_DIELECTRIC;
+      albedo = spectra.pack(primitive.material.tint);
+      eta = primitive.material.eta;
     } else {
       throw new Error('scene pack: unsupported material');
     }
@@ -93,6 +100,7 @@ export function packScene(scene: Scene, observer: CieObserver): PackedScene {
     primitives[base + 3] = albedo.count;
     primitives[base + 4] = emission.offset;
     primitives[base + 5] = emission.count;
+    primitives[base + 6] = eta; // dielectric only; 0 otherwise
     if (geometry.kind === 'sphere') {
       const sphere = geometry as SphereGeometry;
       primitives[base + 8] = sphere.center.x;

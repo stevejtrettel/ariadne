@@ -14,7 +14,7 @@ import { ConstantSpectrum, parseSpectraCsv } from '../spectral';
 import type { PinholeCameraSpec } from '../endpoints/camera';
 import type { Geometry, QuadGeometry } from '../geometry/primitives';
 import type { Material } from '../materials/bsdf';
-import { Lambertian, Mirror } from '../materials/bsdf';
+import { Dielectric, Lambertian, Mirror } from '../materials/bsdf';
 import type { Vec3 } from '../geometry/vec';
 import { vec3 } from '../geometry/vec';
 
@@ -66,9 +66,10 @@ function quad(vertices: number[][], drop = 0): QuadGeometry {
 
 export function buildCornellBox(
   data: CornellData,
-  options: { spheres?: boolean } = {},
+  options: { spheres?: boolean; glass?: boolean } = {},
 ): { scene: Scene; camera: PinholeCameraSpec } {
   const spheres = options.spheres ?? true;
+  const glass = options.glass ?? false;
   const geometry = JSON.parse(data.geometryJson) as CornellGeometryJson;
   const reflectance = parseSpectraCsv(data.reflectanceCsv);
   const lightSpd = parseSpectraCsv(data.lightEmissionCsv).get('emission')!;
@@ -113,7 +114,10 @@ export function buildCornellBox(
     // floor: the diffuse sphere at the short block, the mirror at the tall.
     primitives.push({
       geometry: { kind: 'sphere', center: vec3(185.5, 82.5, 169), radius: 82.5 },
-      material: materials.get('white')!,
+      // The glass option swaps the diffuse sphere for the dielectric, keeping
+      // the mirror: all three materials in frame. η = 1.5 (crown-glass-ish),
+      // clear (constant tint 1).
+      material: glass ? new Dielectric(1.5, new ConstantSpectrum(1)) : materials.get('white')!,
     });
     primitives.push({
       geometry: { kind: 'sphere', center: vec3(368.5, 110, 351.25), radius: 110 },

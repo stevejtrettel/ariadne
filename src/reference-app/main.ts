@@ -36,6 +36,7 @@ const observer = parseCieCsv(cieCsv);
 
 const configs: Record<string, () => { scene: Scene; camera: PinholeCameraSpec }> = {
   cornell: () => buildCornellBox(data),
+  'cornell-glass': () => buildCornellBox(data, { glass: true }),
   'cornell-blocks': () => buildCornellBox(data, { spheres: false }),
   ball: () => buildBallOnPlane(data),
 };

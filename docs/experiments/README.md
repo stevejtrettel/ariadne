@@ -77,6 +77,10 @@ Contents:
   all pass; sphere intersection at scene scale measured at 1.7e-3 (the
   shadow-acne mechanism quantified — feeds R0's epsilon decision), and
   near-coincident connect at 3.2% (the origin-rebasing datum).
+- `006-dielectric.md` — glass through the twin pipeline: parity clean
+  (near-critical Fresnel 3 orders better than feared), images agree, the lobe
+  decision becomes the dominant threshold-divergence class (one bright
+  firefly fork — the microscope's second target).
 - `005-r0-first-light.md` — the R0 megakernel vs its CPU twin, same seed:
   per-pixel agreement at f32-arithmetic scale (1e-4 / 3.7e-7), isolated
   threshold divergence bounded at 0.17, zero acne (the 004 bound correctly

@@ -25,6 +25,7 @@ mkdirSync('out', { recursive: true });
 
 const jobs: [string, ReturnType<typeof buildCornellBox>][] = [
   ['cornell', buildCornellBox(data)],
+  ['cornell-glass', buildCornellBox(data, { glass: true })],
   ['cornell-blocks', buildCornellBox(data, { spheres: false })],
   ['ball', buildBallOnPlane(data)],
 ];

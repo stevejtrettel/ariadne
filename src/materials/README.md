@@ -17,7 +17,15 @@ invariants live in the types:
   never evaluated, and the type system says so. This null is what
   automatically suppresses NEE at specular vertices in any integrator.
 
-Named fast-follow (milestone-1 scene plan): the non-dispersive dielectric —
-Fresnel, refraction, TIR — which pressure-tests this interface as its third
-occupant and decides the `etaScale` claim on the hot record's reserved lane
-(design/05).
+- **Dielectric** (the third occupant, built 2026-07-17): smooth
+  non-dispersive glass. Reflection with probability F (exact unpolarized
+  Fresnel), transmission with 1−F — the Fresnel factor cancels in each lobe's
+  weight and "manifests in the relative proportion of reflected and
+  transmitted rays" (pbrt-v4, docs/references/materials.md). Both lobes
+  delta; TIR falls out as F = 1; transmission carries the radiance factor
+  1/η² (cancels over closed enter/exit pairs). Its arrival forced the
+  interface evolution the third occupant was for: `sample` gained the
+  `uLobe` argument (the `BsdfLobe` axis's first consumer), and materials own
+  their sidedness (the dielectric accepts back-face arrivals). The
+  roulette-variance `etaScale` accumulator is deferred (design/05's
+  reserved-lane note); verification: experiment 006.

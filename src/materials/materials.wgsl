@@ -53,3 +53,27 @@ fn lambertian_pdf(cos_theta: f32) -> f32 {
 fn power_heuristic(pdf_a: f32, pdf_b: f32) -> f32 {
   return (pdf_a * pdf_a) / (pdf_a * pdf_a + pdf_b * pdf_b);
 }
+
+// ---- dielectric twins (bsdf.ts: fresnelDielectric / refractDirection) ------
+
+// Unpolarized Fresnel reflectance for a smooth dielectric. cos_i ≥ 0 on the
+// incident side; eta_rel = η_transmitted/η_incident. Returns 1 under total
+// internal reflection. (pbrt-v4 — docs/references/materials.md.)
+fn fresnel_dielectric(cos_i: f32, eta_rel: f32) -> f32 {
+  let sin2_t = (1.0 - cos_i * cos_i) / (eta_rel * eta_rel);
+  if (sin2_t >= 1.0) {
+    return 1.0;
+  }
+  let cos_t = sqrt(1.0 - sin2_t);
+  let r_parl = (eta_rel * cos_i - cos_t) / (eta_rel * cos_i + cos_t);
+  let r_perp = (cos_i - eta_rel * cos_t) / (cos_i + eta_rel * cos_t);
+  return (r_parl * r_parl + r_perp * r_perp) * 0.5;
+}
+
+// Refracted direction via Snell's law; n faces the incident side and the
+// caller guarantees no total internal reflection.
+fn refract_direction(wo: vec3f, n: vec3f, cos_i: f32, eta_rel: f32) -> vec3f {
+  let sin2_t = (1.0 - cos_i * cos_i) / (eta_rel * eta_rel);
+  let cos_t = sqrt(max(0.0, 1.0 - sin2_t));
+  return -wo * (1.0 / eta_rel) + n * (cos_i / eta_rel - cos_t);
+}
