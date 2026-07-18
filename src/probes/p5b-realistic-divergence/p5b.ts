@@ -5,7 +5,7 @@
 import samplingWgsl from '../../sampling/sampling.wgsl?raw';
 import kernelWgsl from './p5b.wgsl?raw';
 import { pcg4d } from '../../sampling';
-import type { DeviceContext } from '../harness/device';
+import type { DeviceContext } from '../../engine/device';
 import {
   createZeroBuffer,
   createBufferWithData,

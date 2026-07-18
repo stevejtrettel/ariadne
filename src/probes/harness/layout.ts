@@ -4,7 +4,7 @@
 // error that silently no-ops the dispatch. Probes with multiple entry points
 // over one buffer set therefore declare the layout explicitly.
 
-import type { DeviceContext } from './device';
+import type { DeviceContext } from '../../engine/device';
 
 export type BindingKind = 'storage' | 'uniform';
 

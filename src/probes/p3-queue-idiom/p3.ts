@@ -5,7 +5,7 @@
 import samplingWgsl from '../../sampling/sampling.wgsl?raw';
 import kernelWgsl from './p3.wgsl?raw';
 import { pcg4d } from '../../sampling';
-import type { DeviceContext } from '../harness/device';
+import type { DeviceContext } from '../../engine/device';
 import { createZeroBuffer, createBufferWithData, readbackU32 } from '../harness/buffers';
 import { createSharedLayout } from '../harness/layout';
 import { timeSubmissions } from '../harness/timing';

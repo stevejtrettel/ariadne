@@ -1,7 +1,7 @@
 // Result reporting: rows on the page plus copyable JSON, each stamped with
 // the device context (methodology rule 4: a number without its device is noise).
 
-import type { CapabilityReport } from './device';
+import type { CapabilityReport } from '../../engine/device';
 
 export interface ResultRow {
   readonly probe: string;

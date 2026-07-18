@@ -14,7 +14,7 @@ import p5bWgsl from '../p5b-realistic-divergence/p5b.wgsl?raw';
 import fusedWgsl from './p5c-fused.wgsl?raw';
 import fusedSubWgsl from './p5c-fused-sub.wgsl?raw';
 import { oracle, thresholdOf, type Config } from '../p5b-realistic-divergence/p5b';
-import type { DeviceContext } from '../harness/device';
+import type { DeviceContext } from '../../engine/device';
 import {
   createZeroBuffer,
   createBufferWithData,

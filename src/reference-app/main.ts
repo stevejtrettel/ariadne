@@ -1,10 +1,11 @@
-// The progressive browser page for the CPU reference: the same tracer the
-// tests and render script run, time-sliced on the main thread so you can
-// watch the estimate accumulate sample by sample. This page is the seed of
-// the observability surface — the path microscope will live here.
+// The twins page: the CPU reference (time-sliced on the main thread) and the
+// R0 megakernel (batched dispatches), rendering the same scene from the same
+// seed side by side — the replay bridge's first, crudest form: statistical
+// image agreement, live. This page is the seed of the observability surface.
 //
-// The data files are imported as raw strings (Vite `?raw`), which is why the
-// scene builders take file contents rather than paths.
+// ?compare=<size>,<spp> runs both sides to the target headlessly, prints
+// agreement metrics and both images (data URLs) between sentinels, and
+// closes — experiment 005's instrument.
 
 import cameraJson from '../../data/cornell-box/camera.json?raw';
 import geometryJson from '../../data/cornell-box/geometry.json?raw';
@@ -13,21 +14,23 @@ import reflectanceCsv from '../../data/cornell-box/reflectance.csv?raw';
 import cieCsv from '../../data/cie/CIE_xyz_1931_2deg.csv?raw';
 
 import { PinholeCamera, type PinholeCameraSpec } from '../endpoints';
+import { acquireDevice, type DeviceContext } from '../engine/device';
+import { R0Renderer } from '../engine/r0';
+import { packScene } from '../engine/scene-pack';
 import { Film, buildBallOnPlane, buildCornellBox, renderSample, type Scene } from '../reference';
-import { parseCieCsv } from '../spectral';
+import { parseCieCsv, srgbEncode, xyzToLinearSrgb } from '../spectral';
 
-const SIZE = 256;
+const params = new URLSearchParams(location.search);
+const compareSpec = params.get('compare'); // "<size>,<spp>"
+const SIZE = compareSpec ? Number(compareSpec.split(',')[0]) : 256;
+const COMPARE_SPP = compareSpec ? Number(compareSpec.split(',')[1] ?? 32) : 0;
 const MAX_DEPTH = 8;
 const SEED = 42;
-const BASE_EXPOSURE = 0.02; // maps the Cornell SPD into sRGB range; slider scales it
-const SLICE_BUDGET_MS = 12; // per-frame work budget; the rest keeps the UI live
+const BASE_EXPOSURE = 0.02;
+const SLICE_BUDGET_MS = 12;
+const GPU_BATCH_SPP = 4;
 
-const data = {
-  geometryJson,
-  reflectanceCsv,
-  lightEmissionCsv,
-  cameraJson,
-};
+const data = { geometryJson, reflectanceCsv, lightEmissionCsv, cameraJson };
 const observer = parseCieCsv(cieCsv);
 
 const configs: Record<string, () => { scene: Scene; camera: PinholeCameraSpec }> = {
@@ -36,66 +39,225 @@ const configs: Record<string, () => { scene: Scene; camera: PinholeCameraSpec }>
   ball: () => buildBallOnPlane(data),
 };
 
-const canvas = document.querySelector<HTMLCanvasElement>('#view')!;
-const context = canvas.getContext('2d')!;
-const imageData = context.createImageData(SIZE, SIZE);
+const cpuCanvas = document.querySelector<HTMLCanvasElement>('#cpu-view')!;
+const gpuCanvas = document.querySelector<HTMLCanvasElement>('#gpu-view')!;
 const sceneSelect = document.querySelector<HTMLSelectElement>('#scene')!;
 const pauseButton = document.querySelector<HTMLButtonElement>('#pause')!;
 const restartButton = document.querySelector<HTMLButtonElement>('#restart')!;
 const exposureSlider = document.querySelector<HTMLInputElement>('#exposure')!;
-const status = document.querySelector<HTMLSpanElement>('#status')!;
+const cpuStatus = document.querySelector<HTMLSpanElement>('#cpu-status')!;
+const gpuStatus = document.querySelector<HTMLSpanElement>('#gpu-status')!;
+const compareEl = document.querySelector<HTMLDivElement>('#compare')!;
+
+for (const canvas of [cpuCanvas, gpuCanvas]) {
+  canvas.width = SIZE;
+  canvas.height = SIZE;
+}
+const cpuContext = cpuCanvas.getContext('2d')!;
+const gpuContext = gpuCanvas.getContext('2d')!;
+const cpuImage = cpuContext.createImageData(SIZE, SIZE);
+const gpuImage = gpuContext.createImageData(SIZE, SIZE);
 
 let scene: Scene;
 let camera: PinholeCamera;
 let film: Film;
-let sampleIndex = 0; // the pass currently being filled in
-let cursor = 0; // next pixel of that pass, row-major
+let cpuSampleIndex = 0;
+let cpuCursor = 0;
 let paused = false;
+
+let gpuCtx: DeviceContext | null = null;
+let gpu: R0Renderer | null = null;
+let gpuSpp = 0;
+let gpuFilm: Float32Array | null = null;
+let gpuReadPending = false;
+
+function exposure(): number {
+  return BASE_EXPOSURE * Math.pow(10, Number(exposureSlider.value));
+}
 
 function restart(): void {
   const built = configs[sceneSelect.value]!();
   scene = built.scene;
   camera = new PinholeCamera(built.camera);
   film = new Film(SIZE, SIZE);
-  sampleIndex = 0;
-  cursor = 0;
-}
-
-function exposure(): number {
-  return BASE_EXPOSURE * Math.pow(10, Number(exposureSlider.value));
-}
-
-function present(): void {
-  const rgb = film.toSrgbBytes(exposure());
-  const rgba = imageData.data;
-  for (let i = 0, j = 0; i < rgb.length; i += 3, j += 4) {
-    rgba[j] = rgb[i]!;
-    rgba[j + 1] = rgb[i + 1]!;
-    rgba[j + 2] = rgb[i + 2]!;
-    rgba[j + 3] = 255;
+  cpuSampleIndex = 0;
+  cpuCursor = 0;
+  gpuSpp = 0;
+  gpuFilm = null;
+  if (gpuCtx) {
+    gpu = R0Renderer.create(gpuCtx, packScene(scene, observer), built.camera, {
+      width: SIZE,
+      height: SIZE,
+      seed: SEED,
+      maxDepth: MAX_DEPTH,
+    });
   }
-  context.putImageData(imageData, 0, 0);
 }
 
-function tick(): void {
+function paintXyz(
+  image: ImageData,
+  context: CanvasRenderingContext2D,
+  xyzAt: (i: number) => [number, number, number],
+): void {
+  const scale = exposure();
+  const rgba = image.data;
+  for (let i = 0; i < SIZE * SIZE; i++) {
+    const [r, g, b] = xyzToLinearSrgb(xyzAt(i));
+    rgba[i * 4] = Math.round(srgbEncode(r * scale) * 255);
+    rgba[i * 4 + 1] = Math.round(srgbEncode(g * scale) * 255);
+    rgba[i * 4 + 2] = Math.round(srgbEncode(b * scale) * 255);
+    rgba[i * 4 + 3] = 255;
+  }
+  context.putImageData(image, 0, 0);
+}
+
+function presentCpu(): void {
+  paintXyz(cpuImage, cpuContext, (i) => film.pixelXyz(i % SIZE, Math.floor(i / SIZE)));
+}
+
+function presentGpu(): void {
+  const data_ = gpuFilm;
+  if (!data_) return;
+  paintXyz(gpuImage, gpuContext, (i) => {
+    const n = Math.max(1, data_[i * 4 + 3]!);
+    return [data_[i * 4]! / n, data_[i * 4 + 1]! / n, data_[i * 4 + 2]! / n];
+  });
+}
+
+/** Agreement metrics between the two current mean images (same seed → same
+ * paths → differences are f32 arithmetic plus any threshold divergence, not
+ * Monte Carlo noise — the crude bridge). */
+function compareMetrics(): Record<string, number> | null {
+  const data_ = gpuFilm;
+  if (!data_ || cpuSampleIndex === 0 || gpuSpp === 0) return null;
+  let sumYc = 0;
+  let sumYg = 0;
+  for (let i = 0; i < SIZE * SIZE; i++) {
+    sumYc += film.pixelXyz(i % SIZE, Math.floor(i / SIZE))[1];
+    sumYg += data_[i * 4 + 1]! / Math.max(1, data_[i * 4 + 3]!);
+  }
+  const meanYc = sumYc / (SIZE * SIZE);
+  let sumRel = 0;
+  let maxRel = 0;
+  let darkPixels = 0;
+  let litPixels = 0;
+  for (let i = 0; i < SIZE * SIZE; i++) {
+    const yc = film.pixelXyz(i % SIZE, Math.floor(i / SIZE))[1];
+    const yg = data_[i * 4 + 1]! / Math.max(1, data_[i * 4 + 3]!);
+    const rel = Math.abs(yc - yg) / Math.max(yc, 0.01 * meanYc);
+    sumRel += rel;
+    maxRel = Math.max(maxRel, rel);
+    if (yc > 0.1 * meanYc) {
+      litPixels++;
+      if (yg < 0.5 * yc) darkPixels++; // acne indicator: GPU-only darkening
+    }
+  }
+  return {
+    cpuSpp: cpuSampleIndex,
+    gpuSpp,
+    meanYRatio: sumYg / sumYc,
+    meanPixelRel: sumRel / (SIZE * SIZE),
+    maxPixelRel: maxRel,
+    darkFraction: darkPixels / Math.max(1, litPixels),
+  };
+}
+
+function showCompare(): void {
+  const metrics = compareMetrics();
+  if (!metrics) return;
+  compareEl.textContent =
+    `agreement @ cpu ${metrics.cpuSpp} spp vs gpu ${metrics.gpuSpp} spp:  ` +
+    `meanY ratio ${metrics.meanYRatio!.toFixed(5)}  mean|Δ|rel ${metrics.meanPixelRel!.toExponential(2)}  ` +
+    `max|Δ|rel ${metrics.maxPixelRel!.toExponential(2)}  dark-pixel fraction ${metrics.darkFraction!.toExponential(2)}`;
+}
+
+function gpuTick(): void {
+  if (!gpu || paused) return;
+  gpu.renderBatch(gpuSpp, GPU_BATCH_SPP);
+  gpuSpp += GPU_BATCH_SPP;
+  if (!gpuReadPending) {
+    gpuReadPending = true;
+    void gpu.readFilm().then((data_) => {
+      gpuFilm = data_;
+      gpuReadPending = false;
+      presentGpu();
+      gpuStatus.textContent = `${gpuSpp} spp`;
+      showCompare();
+    });
+  }
+}
+
+function cpuTick(): void {
   if (!paused) {
     const options = { width: SIZE, height: SIZE, maxDepth: MAX_DEPTH, seed: SEED };
     const deadline = performance.now() + SLICE_BUDGET_MS;
     while (performance.now() < deadline) {
-      const px = cursor % SIZE;
-      const py = Math.floor(cursor / SIZE);
-      renderSample(scene, camera, observer, film, px, py, sampleIndex, options);
-      cursor++;
-      if (cursor === SIZE * SIZE) {
-        cursor = 0;
-        sampleIndex++;
+      const px = cpuCursor % SIZE;
+      const py = Math.floor(cpuCursor / SIZE);
+      renderSample(scene, camera, observer, film, px, py, cpuSampleIndex, options);
+      cpuCursor++;
+      if (cpuCursor === SIZE * SIZE) {
+        cpuCursor = 0;
+        cpuSampleIndex++;
       }
     }
-    present();
-    const passFraction = cursor / (SIZE * SIZE);
-    status.textContent = `${(sampleIndex + passFraction).toFixed(2)} spp`;
+    presentCpu();
+    cpuStatus.textContent = `${(cpuSampleIndex + cpuCursor / (SIZE * SIZE)).toFixed(2)} spp`;
   }
-  requestAnimationFrame(tick);
+  requestAnimationFrame(cpuTick);
+}
+
+async function initGpu(): Promise<void> {
+  try {
+    gpuCtx = await acquireDevice();
+    gpuStatus.textContent = `${gpuCtx.report.vendor} ${gpuCtx.report.architecture}`;
+  } catch (error) {
+    gpuStatus.textContent = `WebGPU unavailable: ${String(error)}`;
+    return;
+  }
+  restart(); // rebuild with the GPU side attached
+  if (!compareSpec) setInterval(gpuTick, 30);
+}
+
+async function runCompare(): Promise<void> {
+  await initGpu();
+  if (!gpu) {
+    console.log('COMPARE_JSON_BEGIN');
+    console.log(JSON.stringify({ error: 'WebGPU unavailable' }));
+    console.log('COMPARE_JSON_END');
+    window.close();
+    return;
+  }
+  // GPU to target spp.
+  while (gpuSpp < COMPARE_SPP) {
+    gpu.renderBatch(gpuSpp, GPU_BATCH_SPP);
+    gpuSpp += GPU_BATCH_SPP;
+  }
+  gpuFilm = await gpu.readFilm();
+  // CPU to target spp, synchronously.
+  const options = { width: SIZE, height: SIZE, maxDepth: MAX_DEPTH, seed: SEED };
+  for (let s = 0; s < COMPARE_SPP; s++) {
+    for (let py = 0; py < SIZE; py++) {
+      for (let px = 0; px < SIZE; px++) {
+        renderSample(scene, camera, observer, film, px, py, s, options);
+      }
+    }
+    cpuSampleIndex = s + 1;
+  }
+  presentCpu();
+  presentGpu();
+  showCompare();
+  console.log('COMPARE_JSON_BEGIN');
+  console.log(JSON.stringify({ scene: sceneSelect.value, size: SIZE, ...compareMetrics() }));
+  console.log('COMPARE_JSON_END');
+  const logChunked = (label: string, text: string) => {
+    console.log(`${label}_BEGIN`);
+    for (let i = 0; i < text.length; i += 4000) console.log(text.slice(i, i + 4000));
+    console.log(`${label}_END`);
+  };
+  logChunked('CPU_IMAGE', cpuCanvas.toDataURL('image/png'));
+  logChunked('GPU_IMAGE', gpuCanvas.toDataURL('image/png'));
+  window.close();
 }
 
 sceneSelect.addEventListener('change', restart);
@@ -104,7 +266,18 @@ pauseButton.addEventListener('click', () => {
   paused = !paused;
   pauseButton.textContent = paused ? 'Resume' : 'Pause';
 });
-exposureSlider.addEventListener('input', present);
+exposureSlider.addEventListener('input', () => {
+  presentCpu();
+  presentGpu();
+});
 
 restart();
-requestAnimationFrame(tick);
+if (compareSpec) {
+  const requested = params.get('scene');
+  if (requested && configs[requested]) sceneSelect.value = requested;
+  restart();
+  void runCompare();
+} else {
+  requestAnimationFrame(cpuTick);
+  void initGpu();
+}

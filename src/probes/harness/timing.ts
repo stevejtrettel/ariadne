@@ -3,7 +3,7 @@
 // present), warmup then medians. Chrome quantizes timestamps to 100 µs, so no
 // single measurement is meaningful — callers size K so regions total >= ~10 ms.
 
-import type { DeviceContext } from './device';
+import type { DeviceContext } from '../../engine/device';
 
 export interface TimedResult {
   /** Median wall-clock ms per repetition (submit -> onSubmittedWorkDone). */

@@ -14,7 +14,7 @@ import { geometryMirrorSuite } from '../geometry/mirror';
 import { propagatorMirrorSuite } from '../propagator/mirror';
 import { materialsMirrorSuite } from '../materials/mirror';
 import { endpointsMirrorSuite } from '../endpoints/mirror';
-import { acquireDevice, type DeviceContext } from './harness/device';
+import { acquireDevice, type DeviceContext } from '../engine/device';
 import { runMirrorSuite } from './harness/parity';
 import { Reporter } from './harness/report';
 import { runP1 } from './p1-sampling-mirror/p1';

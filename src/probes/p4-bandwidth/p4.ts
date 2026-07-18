@@ -2,7 +2,7 @@
 // budget, design/01 open question 2), plus AoS/SoA/hybrid layout deltas at 64 B.
 
 import kernelWgsl from './p4.wgsl?raw';
-import type { DeviceContext } from '../harness/device';
+import type { DeviceContext } from '../../engine/device';
 import { createZeroBuffer, createBufferWithData } from '../harness/buffers';
 import { createSharedLayout } from '../harness/layout';
 import { timeSubmissions } from '../harness/timing';

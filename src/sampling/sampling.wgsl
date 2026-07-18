@@ -34,3 +34,36 @@ fn sample_seed_mix(seed: u32) -> u32 {
 fn sample_value(pixel_x: u32, pixel_y: u32, sample_index: u32, axis: u32, seed_mix: u32) -> f32 {
   return unit_from_u32(pcg4d(vec4u(pixel_x, pixel_y, sample_index, axis ^ seed_mix)).x);
 }
+
+// ---- dimensions.ts twin -----------------------------------------------------
+// The addressing scheme: axis = pure function of (block, slot), never of path
+// history. Constants verified behaviorally against the TS registry (design/06:
+// behavior, not source text). Integer arithmetic — bit-exact tier.
+
+const BASE_SIZE: u32 = 8u;
+const BOUNCE_STRIDE: u32 = 16u;
+
+// BaseSlot
+const SLOT_FILM_X: u32 = 0u;
+const SLOT_FILM_Y: u32 = 1u;
+const SLOT_WAVELENGTH: u32 = 2u;
+const SLOT_LENS_U: u32 = 3u;
+const SLOT_LENS_V: u32 = 4u;
+const SLOT_TIME: u32 = 5u;
+
+// BounceSlot
+const SLOT_BSDF_LOBE: u32 = 0u;
+const SLOT_BSDF_U: u32 = 1u;
+const SLOT_BSDF_V: u32 = 2u;
+const SLOT_LIGHT_SELECT: u32 = 3u;
+const SLOT_LIGHT_U: u32 = 4u;
+const SLOT_LIGHT_V: u32 = 5u;
+const SLOT_ROULETTE: u32 = 6u;
+
+fn base_axis(slot: u32) -> u32 {
+  return slot;
+}
+
+fn bounce_axis(bounce: u32, slot: u32) -> u32 {
+  return BASE_SIZE + bounce * BOUNCE_STRIDE + slot;
+}

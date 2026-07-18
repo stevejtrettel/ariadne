@@ -7,7 +7,7 @@
 
 import { assembleShader } from '../../engine/assemble';
 import { createBufferWithData, createZeroBuffer, readbackU32 } from './buffers';
-import type { DeviceContext } from './device';
+import type { DeviceContext } from '../../engine/device';
 import type { Reporter } from './report';
 
 export type MirrorTier = 'exact' | 'ulp' | 'relative';

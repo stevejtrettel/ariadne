@@ -31,7 +31,7 @@ export interface Spectrum {
 }
 
 export class ConstantSpectrum implements Spectrum {
-  constructor(private readonly value: number) {}
+  constructor(readonly value: number) {}
   at(): number {
     return this.value;
   }

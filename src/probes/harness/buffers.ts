@@ -1,6 +1,6 @@
 // Buffer helpers: creation with data, and readback for verification.
 
-import type { DeviceContext } from './device';
+import type { DeviceContext } from '../../engine/device';
 
 export function createBufferWithData(
   ctx: DeviceContext,

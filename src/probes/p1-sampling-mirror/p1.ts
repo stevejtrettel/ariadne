@@ -4,7 +4,7 @@
 import samplingWgsl from '../../sampling/sampling.wgsl?raw';
 import kernelWgsl from './p1.wgsl?raw';
 import { pcg4d, u32ToUnitF32 } from '../../sampling';
-import type { DeviceContext } from '../harness/device';
+import type { DeviceContext } from '../../engine/device';
 import {
   createBufferWithData,
   createZeroBuffer,

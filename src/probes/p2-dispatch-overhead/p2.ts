@@ -3,7 +3,7 @@
 // mostly-idle launches (pbrt's max-launch strategy, priced on our platform).
 
 import kernelWgsl from './p2.wgsl?raw';
-import type { DeviceContext } from '../harness/device';
+import type { DeviceContext } from '../../engine/device';
 import { createZeroBuffer, createBufferWithData } from '../harness/buffers';
 import { createSharedLayout } from '../harness/layout';
 import { timeSubmissions } from '../harness/timing';

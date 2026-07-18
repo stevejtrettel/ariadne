@@ -55,7 +55,7 @@ export interface Material {
 
 /** Lambertian: f = ρ/π, cosine-weighted sampling, pdf = cosθ/π. */
 export class Lambertian implements Material {
-  constructor(private readonly albedo: Spectrum) {}
+  constructor(readonly albedo: Spectrum) {}
 
   sample(
     wo: Vec3,
@@ -101,7 +101,7 @@ export class Lambertian implements Material {
 
 /** Perfect specular mirror: a delta event, marked categorically. */
 export class Mirror implements Material {
-  constructor(private readonly reflectance: Spectrum) {}
+  constructor(readonly reflectance: Spectrum) {}
 
   sample(
     wo: Vec3,

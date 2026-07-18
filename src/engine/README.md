@@ -28,8 +28,16 @@ found inline in engine code should be a call into a domain module or the
 propagator vocabulary — inline math in a consumer is the accretion-audit
 flag.
 
-## Contents (grows with milestone 1's phases)
+## Contents
 
-- (Phase 1) the WGSL shader assembler and the math-library snippets' homes.
-- (Phase 3) the scene pack, the R0 megakernel, host orchestration.
-- (later) R1/R2 wavefront stages, queues, the record-layout utility's output.
+- `assemble.ts` — shader assembly: ordered concatenation of hand-written WGSL
+  snippets, `enable`-directive hoisting only (design/00: cat, not codegen).
+- `device.ts` — device acquisition and capability reporting (detect optional
+  features, never require them; uncaptured-error surfacing always on).
+- `scene-pack.ts` — Scene → GPU buffers (primitive records, deduplicated
+  spectrum tables per spectral.wgsl's layout contract, interleaved CIE).
+- `r0-megakernel.wgsl` + `r0.ts` — R0, the megakernel instrument (design/03):
+  the reference integrator's structural twin in one kernel, verified against
+  it by experiment 005 (same-seed per-pixel agreement at f32-arithmetic
+  scale). Not a candidate architecture — the baseline-cost vehicle.
+- (next) R1/R2 wavefront stages, queues, the record-layout utility's output.
