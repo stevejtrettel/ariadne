@@ -102,16 +102,19 @@ forks — is a plausible future microscope instrument. Named, not built.)
 
 - **Tier 1 (bit-exact class):** dense or exhaustive input grids, exact
   equality, hard pass/fail.
-- **Tier 2 — the wavelength map's honest status:** WGSL implementations are
-  permitted to contract float expressions into FMAs, so `360 + u·470`
-  compiled on the GPU may differ from fround-by-fround TS in the last ulp.
-  The bit-identical-wavelength convention is therefore **intended, and
-  measured** — experiment 003 registers the prediction (bit-exact on our
-  device tier) before the probe runs. If contraction breaks it, the
-  convention degrades to a documented ≤1-ulp bound, which every current
-  consumer tolerates (all λ consumers are continuous; decisions consume raw
-  sample values, which are integer-derived and immune) — but the measured
-  truth gets recorded here either way.
+- **Tier 2 — measured ulp bounds (the wavelength map's verdict, experiment
+  003):** WGSL implementations are permitted to contract float expressions
+  into FMAs and evaluate under fast-math, and on device row 1 they
+  measurably do something of the kind: the wavelength map came back **≤1 ulp
+  (hero) / ≤2 ulp (rotation), not bit-exact** — ~2% of full-mantissa inputs
+  differ, and a bitcast barrier does not restore exactness (mechanism
+  consistent with fusion-through-the-barrier; unconfirmed, recorded). The
+  convention therefore stands in its pre-registered fallback form: an
+  f32-specified map with a **measured, per-device, gated ulp bound** (the
+  parity suite's `ulp` tier). Harmless by construction: every λ consumer is
+  continuous, and stochastic decisions consume raw sample values
+  (integer-derived, bit-exact per P1). The bound — not bit-exactness — is
+  the portable contract; new device tiers re-measure it.
 - **Tier 3 (tolerance class):** per-function probes on deterministic grids
   including adversarial cases (grazing hits, edge hits, near-tangent
   samples), a relative-error gate (~1e-5 initial), and **reported observed

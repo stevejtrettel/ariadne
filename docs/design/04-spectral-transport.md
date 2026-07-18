@@ -39,12 +39,16 @@ the collapse path is deliberately unreachable in milestone 1.
 **Replay and the CPU bridge (milestone 1).** The wavelengths are stochastic
 decisions, so they are pure functions of the sample coordinate: the hero comes from
 the base block's `WAVELENGTH` axis, companions from arithmetic. Nothing else may
-influence them. Additionally — a new convention this document introduces — the
+influence them. Additionally — a convention this document introduces — the
 map from unit sample to wavelength is specified in **f32 arithmetic on both
 sides** (the CPU reference uses `Math.fround`-disciplined operations for exactly
-this function), extending the sampling system's 24-bit convention: not only the
-random value but the _derived wavelength_ is bit-identical CPU/GPU, so spectral
-lookups can never diverge across the bridge.
+this function). _Measured status (experiment 003, 2026-07-17):_ the GPU
+compilation is **not** bit-identical to fround-by-fround evaluation — it
+deviates by ≤1 ulp (hero) / ≤2 ulp (rotation) on device row 1, and the parity
+suite gates those bounds permanently. This is harmless by construction: every
+wavelength consumer is continuous (piecewise-linear tables), and stochastic
+decisions consume raw sample values, which are integer-derived and bit-exact.
+The portable contract is the measured bound, per device.
 
 **The hot record (design/05).** Spectral state must cost the record almost
 nothing. By the recoverability rule the wavelengths and their pdfs ride nowhere:
@@ -163,10 +167,13 @@ propagator implements as the identity map. Lanes are sensor-frame labels
 everywhere; no call site may assume "local λ = sensor λ" except through that
 function (the wavelength-shifting-propagator requirement above).
 
-**5. Bit-identical wavelengths.** `sample(u)` is specified as an f32 computation
-on both sides (CPU via `Math.fround` discipline). One function, a few operations,
-and the property "a spectral table lookup can never straddle different texels on
-CPU vs GPU" holds by construction.
+**5. f32-specified wavelengths, with a measured ulp bound.** `sample(u)` is
+specified as an f32 computation on both sides (CPU via `Math.fround`
+discipline). Experiment 003 measured the GPU compilation at ≤1–2 ulp from the
+CPU evaluation (not bit-exact — the implementation's prerogative under WGSL
+float rules); the parity suite gates that bound per device. Table lookups
+cannot straddle discontinuities because there are none — every consumer is
+piecewise-linear-continuous, which is what makes the ulp bound sufficient.
 
 **6. Dispersion collapse (documented, not built).** `TerminateSecondary`
 semantics as above; flag bit reserved; trigger: first dispersive material; seam
@@ -196,7 +203,8 @@ the f32-specified wavelength map is a hard pass/fail, P1-style).
 
 Test obligations: rotation coverage and exactness (companions evenly spaced mod
 range, agreement with the closed form); distribution pdf normalization and
-uniformity; CPU/GPU wavelength bit-identity; CIE conversion sanity (equal-energy
+uniformity; CPU/GPU wavelength parity at the measured ulp bound (experiment
+003); CIE conversion sanity (equal-energy
 spectrum → the E white point, monochromatic lines → their tabulated chromaticity);
 estimator reduction (the general weight equals the trivial average under the
 uniform distribution, to guard the seam's algebra).

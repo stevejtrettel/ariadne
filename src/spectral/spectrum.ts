@@ -43,8 +43,8 @@ export class ConstantSpectrum implements Spectrum {
  */
 export class TabulatedSpectrum implements Spectrum {
   constructor(
-    private readonly wavelengths: readonly number[],
-    private readonly values: readonly number[],
+    readonly wavelengths: readonly number[],
+    readonly values: readonly number[],
   ) {
     if (wavelengths.length !== values.length || wavelengths.length < 2) {
       throw new Error('TabulatedSpectrum needs matching wavelength/value arrays, length ≥ 2');

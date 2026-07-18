@@ -28,12 +28,13 @@ bookkeeping touches the estimator.
 
 ## The conventions that make the bridge exact
 
-- **Bit-identical wavelengths.** `heroWavelength` and `pathWavelengths` are
-  specified as f32 arithmetic (`Math.fround` on every step). The unit sample is
-  f32-exact by the sampling system's 24-bit convention; keeping the derived
-  wavelengths f32 means CPU (otherwise f64) and the WGSL mirror see the _same
-  bits_, so a spectral table lookup can never straddle entries across the
-  bridge.
+- **f32-specified wavelengths, measured ulp bound.** `heroWavelength` and
+  `pathWavelengths` are specified as f32 arithmetic (`Math.fround` on every
+  step). The WGSL twin is _not_ bit-identical — experiment 003 measured it at
+  ≤1 ulp (hero) / ≤2 ulp (rotation) on the primary device, and the parity
+  suite gates those bounds. Harmless: every wavelength consumer is
+  piecewise-linear-continuous, and stochastic decisions consume raw sample
+  values (integer-derived, bit-exact per P1).
 - **Sensor-frame labels.** Lanes are sensor-frame wavelengths. A
   wavelength-shifting propagator (gravitational redshift) transforms them to
   local wavelengths through its own contract (design/04); nothing in this

@@ -1,7 +1,13 @@
 // Probe runner page. Each probe is a button; results accumulate on the page
 // and in the JSON box for transcription into docs/design/02-platform-probes.md.
 
+import spectralWgsl from '../spectral/spectral.wgsl?raw';
+import reflectanceCsv from '../../data/cornell-box/reflectance.csv?raw';
+import lightEmissionCsv from '../../data/cornell-box/light-emission.csv?raw';
+import cieCsv from '../../data/cie/CIE_xyz_1931_2deg.csv?raw';
+import { spectralMirrorSuite } from '../spectral/mirror';
 import { acquireDevice, type DeviceContext } from './harness/device';
+import { runMirrorSuite } from './harness/parity';
 import { Reporter } from './harness/report';
 import { runP1 } from './p1-sampling-mirror/p1';
 import { runP2 } from './p2-dispatch-overhead/p2';
@@ -38,6 +44,15 @@ async function main(): Promise<void> {
     ['P5 split vs fused', runP5],
     ['P5b realistic divergence', runP5b],
     ['P5c optimization ladder', runP5c],
+    [
+      'Parity — spectral twin',
+      (c, r) =>
+        runMirrorSuite(
+          c,
+          r,
+          spectralMirrorSuite({ spectralWgsl, reflectanceCsv, lightEmissionCsv, cieCsv }),
+        ),
+    ],
   ];
 
   const allButtons: HTMLButtonElement[] = [];

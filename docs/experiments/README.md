@@ -67,3 +67,6 @@ Contents:
   milestone-1 workload (skeleton; predictions registered 2026-07-17, run pending).
 - `002-queue-record-layout.md` — AoS vs chunked hybrid for records-in-queues on
   the real slice (skeleton; prediction registered 2026-07-17, runs after 001).
+- `003-spectral-twin-parity.md` — the first twin-parity run: the wavelength map
+  measured at ≤1–2 ulp (not bit-exact — prediction wrong, fallback posture
+  absorbed it), tolerance twins far inside their gates.

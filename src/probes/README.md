@@ -1,8 +1,9 @@
-# src/probes — Milestone 0 Platform Probes
+# src/probes — Platform Probes and Twin-Parity Verification
 
-The measurement harness and probes of `docs/design/02-platform-probes.md`: the code that
-turns WebGPU's costs (dispatch overhead, storage bandwidth, queue idioms, the
-megakernel/wavefront trade) into numbers on real hardware.
+The measurement harness and probes of `docs/design/02-platform-probes.md` (the code
+that turns WebGPU's costs into numbers on real hardware), plus the twin-parity
+runner of `docs/design/06-cpu-gpu-twin.md` (the generic tiered comparator that
+executes each domain module's mirror-test manifest on the GPU).
 
 **Run:** `npm run dev`, open `http://localhost:5173/probes.html` in Chrome, click a
 probe (or "Run all"). Results render on the page and accumulate in the JSON box,
@@ -11,11 +12,31 @@ stamped with the adapter/browser context; transcribe them into the Results secti
 chrome://flags/#enable-webgpu-developer-features — but the probes are designed
 (aggregate-K regions, dual clocks) to produce valid numbers without it.
 
+**Headless run** (how experiment 003 was executed; works for any probe):
+
+```sh
+npm run dev &   # note the port
+"/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" \
+  --headless=new --enable-unsafe-webgpu --enable-logging=stderr \
+  --user-data-dir=/tmp/chrome-probe-profile \
+  "http://localhost:<port>/probes.html?autorun=<label-prefix>" 2>&1 |
+  grep "PROBE"
+```
+
+`?autorun` with no value runs everything; a value selects probes whose label
+starts with it (e.g. `?autorun=Parity`). The page prints every result row to
+the console prefixed `PROBE`, emits the full device-stamped JSON between
+`PROBES_JSON_BEGIN/END` sentinels, and closes itself so the browser exits.
+(macOS has no `timeout`; `perl -e 'alarm shift; exec @ARGV' 60 …` is the
+watchdog idiom.)
+
 **Layout — the line between disposable and durable:**
 
 - `harness/` **survives** into milestone 1: device acquisition + capability report
   (`device.ts`), dual-clock aggregate timing (`timing.ts`), buffer creation/readback
-  (`buffers.ts`), device-stamped reporting (`report.ts`).
+  (`buffers.ts`), device-stamped reporting (`report.ts`), and the twin-parity
+  runner (`parity.ts` — consumes the `mirror.ts` manifests that domain modules
+  export; tiers: exact / ulp-bounded / relative, per design/06).
 - `p1…p5/` are **disposable**: each folder is one probe (WGSL kernel + TS driver),
   deleted without ceremony once its question is answered and recorded.
 
