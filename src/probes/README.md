@@ -58,6 +58,12 @@ watchdog idiom.)
   stochastic termination (dense double-buffered live queue vs megakernel early-exit)
   and 8-way material dispatch (one coherent indirect dispatch per class). Register
   pressure deliberately not faked. Sharpened the fuse-by-default verdict.
+- **P7** — the film-splat idiom for the light tracer's contended film
+  (design/09 decision 3; results in experiments/009): unsafe baseline vs
+  CAS-f32 vs fixed-point u32 (± subgroup pre-aggregation) over synthetic
+  hotspot sweeps and a **replayed real splat stream** from the CPU reference
+  light tracer on cornell-glass. f64 oracle, bytewise determinism check,
+  quantum-scale/overflow sweep. Verdict: fixed-point u32 + per-wave resolve.
 
 Probes with a correctness component (P1, P3, P5) verify against TypeScript oracles
 built on `src/sampling` — the CPU reference discipline applied to the probes

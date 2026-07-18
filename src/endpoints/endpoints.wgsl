@@ -26,6 +26,72 @@ fn pinhole_ray_direction(
   );
 }
 
+// ---- camera.ts twin (PinholeCamera.connect) ---------------------------------
+
+struct CameraConnection {
+  valid: u32,
+  // Unit direction from the scene point toward the pinhole.
+  to_camera: vec3f,
+  distance: f32,
+  pixel_x: u32,
+  pixel_y: u32,
+  // cos θ between the connection and forward, at the pinhole.
+  cos_theta: f32,
+  // W_e = fl² / (A_film · cos³θ) — the film-average importance, a property
+  // of the camera alone (design/09; the splat's 1/d² is the propagator's).
+  importance: f32,
+}
+
+// The exact inverse of pinhole_ray_direction's forward map (ω → sx, sy →
+// pixel), plus the importance. valid = 0 when the point is behind the
+// camera or its film point falls outside the image. Note: the pixel floor
+// is a binning decision on film_x/film_y — CPU (f64) and GPU (f32) can bin
+// a splat into adjacent pixels when the film point lies within f32 noise of
+// a pixel boundary (the threshold-divergence phenomenon, design/06 part 2).
+fn camera_connect(
+  camera_position: vec3f,
+  forward: vec3f,
+  right: vec3f,
+  up_ortho: vec3f,
+  focal_length: f32,
+  film_width: f32,
+  film_height: f32,
+  point: vec3f,
+  width: f32,
+  height: f32,
+) -> CameraConnection {
+  var result: CameraConnection;
+  result.valid = 0u;
+  let span = point - camera_position;
+  let distance = length(span);
+  if (distance == 0.0) {
+    return result;
+  }
+  let omega = span * (1.0 / distance); // unit, pinhole → point
+  let cos_theta = dot(omega, forward);
+  if (cos_theta <= 0.0) {
+    return result;
+  }
+  let t = focal_length / cos_theta;
+  let sx = (dot(omega, right) * t) / film_width;
+  let sy = (dot(omega, up_ortho) * t) / film_height;
+  let film_x = (sx + 0.5) * width;
+  let film_y = (0.5 - sy) * height;
+  if (film_x < 0.0 || film_x >= width || film_y < 0.0 || film_y >= height) {
+    return result;
+  }
+  let a_film = film_width * film_height;
+  result.valid = 1u;
+  result.to_camera = -omega;
+  result.distance = distance;
+  result.pixel_x = u32(film_x); // floor: film_x ≥ 0 here, trunc = floor
+  result.pixel_y = u32(film_y);
+  result.cos_theta = cos_theta;
+  result.importance =
+    (focal_length * focal_length) / (a_film * cos_theta * cos_theta * cos_theta);
+  return result;
+}
+
 // ---- quad-light.ts twin (sampleQuadArea) ------------------------------------
 
 struct AreaSample {

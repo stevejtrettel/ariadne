@@ -24,6 +24,7 @@ import { runP4 } from './p4-bandwidth/p4';
 import { runP5 } from './p5-split-vs-fused/p5';
 import { runP5b } from './p5b-realistic-divergence/p5b';
 import { runP5c } from './p5c-optimization-ladder/p5c';
+import { runP7 } from './p7-film-splat/p7';
 import { runRLadder } from './r-ladder/rladder';
 
 const capabilitiesEl = document.getElementById('capabilities')!;
@@ -53,6 +54,7 @@ async function main(): Promise<void> {
     ['P5 split vs fused', runP5],
     ['P5b realistic divergence', runP5b],
     ['P5c optimization ladder', runP5c],
+    ['P7 film splat idiom', runP7],
     [
       'Parity — spectral twin',
       (c, r) =>

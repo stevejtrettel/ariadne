@@ -1,9 +1,10 @@
 # 09 — The light tracer: the second occupant of path construction
 
-**Status:** Accepted (2026-07-18 — drafted and revised in the same
-planning review: the A_film estimator normalization, the transport-mode
-dormancy note, and the P7 film-splat commission; the reference
-occupant's build starts from this doc). Deliberately sequenced
+**Status:** Accepted and implemented (2026-07-18 — drafted, revised in
+planning review (the A_film estimator normalization, the transport-mode
+dormancy note, the P7 film-splat commission), and built the same day:
+both occupants shipped and gated by experiment 009, all four acceptance
+items met). Deliberately sequenced
 _before_ the milestone-1 architecture document: the tracing-strategy
 abstraction currently has one occupant (unidirectional path tracing with
 NEE), and the project's governing rule — contracts finalized against a
@@ -196,6 +197,13 @@ the complementarity and are compared qualitatively only.
 
    The choice is made from P7's numbers in the build phase, after the
    reference occupant (whose recorded splat stream P7 replays).
+   **Measured 2026-07-18 (experiment 009 part B): fixed-point u32 with
+   per-wave resolve adopted** — fastest at realistic contention (1.8× over
+   CAS on the replayed cornell-glass stream), essentially flat across the
+   contention sweep where CAS cliffs 126×-to-unusable, bit-reproducible in
+   every cell. Quantum scale 2¹⁶ default; subgroup pre-aggregation and CAS
+   default-deferred with named triggers; the registered decision rule never
+   needed its determinism-beats-fast clause.
 
 4. **The camera becomes a connectable endpoint**: `endpoints/camera.ts`
    (and WGSL twin) gain the film-point inverse map and the importance
@@ -209,7 +217,12 @@ the complementarity and are compared qualitatively only.
    raygen → fused bounce kernel (intersect, connect-to-camera with
    visibility ray and film splat, BSDF-sample, roulette, append). Reuses
    PATH_RECORD, the queue machinery, and the robust-offset discipline
-   (design/08) unchanged.
+   (design/08) unchanged. _Implemented 2026-07-18
+   (engine/light-wavefront.{ts,wgsl}, the P7 fixed-point film at 2¹⁶,
+   per-wave resolve; twins-page light mode). Gated by experiment 009
+   parts C–D. The BSDF-extension branches deliberately mirror
+   wavefront-shade's rather than sharing code — the accretion audit's
+   named question._
 
 ## Boundaries (named deferrals)
 
@@ -265,13 +278,25 @@ the complementarity and are compared qualitatively only.
 1. **Equality gate**: cornell-blocks, CPU LT vs CPU PT at matched spp —
    meanY ratio → 1 within Monte Carlo error (quantified bound registered
    with the experiment); the depth-limited anchor agrees tightly.
+   _Met 2026-07-18: ratio 0.974 at the registered budget (5% bound),
+   1.0008 at 4× — experiment 009 part A._
 2. **Twin gate**: GPU LT vs CPU LT, same seed — same-seed agreement at the
    post-design/08 scale (~1e-6 mean rel), zero dark/hot anomalies not
    attributable to registered strategy asymmetries.
+   _Met 2026-07-18 with an audited miss on the scale (experiment 009 part
+   C): bridges 2e-7 (ball) / 2.4e-5 (blocks) / 1.8e-4 (glass), every
+   residual attributed (the new pixel-bin fork class; quantization floor
+   measured at 3.6e-7; mass conserved ~1e-7), darkFraction 0 — and the
+   GPU film is **bit-reproducible across runs**, the fixed-point idiom's
+   promise held at system level._
 3. **Complementarity demonstrated**: the glass caustic resolves at low spp
    where 006 documented PT's weakness; the mirror sphere is black in pure
    LT (documented expected asymmetry).
+   _Met 2026-07-18 (experiment 009 part D): crisp caustic pools at 24
+   waves vs PT's firefly field at 24 spp, both spheres black in LT._
 4. **P7 measured** (after the reference occupant, whose replayed splat
    stream it consumes) and the film idiom chosen by the registered rule.
+   _Done 2026-07-18: fixed-point u32 + per-wave resolve — experiment 009
+   part B, prediction audit included._
 5. All existing suites and gates untouched (PT paths do not change — the
    endpoint-block amendment renumbers nothing).

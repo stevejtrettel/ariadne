@@ -98,3 +98,14 @@ Contents:
   floor"), the f32-specified offset bit-exact. Two draft claims ("quads
   as-is", "R2 reprojection optional") proven wrong mid-run by the battery
   and revised on purpose; hashes re-baselined (documented event).
+- `009-light-tracer.md` — design/09's acceptance, all four parts: the
+  cornell-blocks equality gate met (LT/PT meanY ratio 1.0008 — the A_film
+  normalization validated empirically); P7 measured on a replayed real
+  splat stream (**fixed-point u32 chosen** — fastest at realistic
+  contention and bit-reproducible; CAS cliffs 126×-to-unusable; plain
+  stores lose 20–50% of the light); the twin gate met with an audited
+  scale miss (bridges 2e-7/2.4e-5/1.8e-4, every residual attributed — the
+  new pixel-bin fork class; **GPU film bit-reproducible across runs**);
+  complementarity demonstrated (crisp caustics at 24 waves vs PT's
+  firefly field; spheres black in LT as registered). Second-occupant
+  moment reached: accretion audit next, then the architecture doc.

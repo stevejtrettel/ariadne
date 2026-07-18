@@ -8,7 +8,7 @@
 
 import type { MirrorSuite } from '../probes/harness/parity';
 import { pcg4d } from '../sampling';
-import { cross, length, normalize, sub, vec3 } from '../geometry/vec';
+import { add, cross, length, normalize, scale, sub, vec3 } from '../geometry/vec';
 import type { QuadGeometry } from '../geometry/primitives';
 import { PinholeCamera } from './camera';
 import { sampleQuadArea } from './quad-light';
@@ -85,6 +85,59 @@ export function endpointsMirrorSuite(endpointsWgsl: string): MirrorSuite {
     }
   }
 
+  // --- camera connect (design/09 decision 4): scene points from generateRay
+  // roundtrips at varied depths — jitter clamped to [0.1, 0.9] so film points
+  // stay away from pixel-bin boundaries (the binning floor is a threshold
+  // decision; CPU f64 and GPU f32 legitimately bin differently within f32
+  // noise of a boundary) — plus deliberate invalid points (behind the
+  // camera, far off-axis), which both sides must report as zeros.
+  const connectIn: number[] = [];
+  const connectExp: number[] = [];
+  const pushConnect = (
+    camera: PinholeCamera,
+    spec: (typeof cameras)[number]['spec'],
+    basis: {
+      forward: ReturnType<typeof vec3>;
+      right: ReturnType<typeof vec3>;
+      up: ReturnType<typeof vec3>;
+    },
+    point: ReturnType<typeof vec3>,
+  ): void => {
+    connectIn.push(spec.position.x, spec.position.y, spec.position.z, spec.focalLength);
+    connectIn.push(basis.forward.x, basis.forward.y, basis.forward.z, spec.filmWidth);
+    connectIn.push(basis.right.x, basis.right.y, basis.right.z, spec.filmHeight);
+    connectIn.push(basis.up.x, basis.up.y, basis.up.z, 0);
+    connectIn.push(point.x, point.y, point.z, 0);
+    const truth = camera.connect(point, IMAGE, IMAGE);
+    if (truth === null) {
+      connectExp.push(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0);
+    } else {
+      connectExp.push(1, truth.pixelX, truth.pixelY, truth.distance);
+      connectExp.push(truth.toCamera.x, truth.toCamera.y, truth.toCamera.z, truth.cosTheta);
+      connectExp.push(truth.importance, 0, 0, 0);
+    }
+  };
+  for (const { spec } of cameras) {
+    const camera = new PinholeCamera(spec);
+    const forward = normalize(spec.direction);
+    const right = normalize(cross(forward, spec.up));
+    const upOrtho = cross(right, forward);
+    const basis = { forward, right, up: upOrtho };
+    for (let i = 0; i < 400; i++) {
+      const [a, b, c, d] = pcg4d(i, 0xcc, 0x8181, 0x9191);
+      const u = (x: number) => (x >>> 8) / 2 ** 24;
+      const px = Math.floor(u(a) * IMAGE);
+      const py = Math.floor(u(b) * IMAGE);
+      const jitter: [number, number] = [0.1 + 0.8 * u(c), 0.1 + 0.8 * u(d)];
+      const tDist = 50 + 900 * u(pcg4d(i, 0xcd, 0x11, 0x22)[0]!);
+      const ray = camera.generateRay(px, py, IMAGE, IMAGE, jitter);
+      pushConnect(camera, spec, basis, add(ray.origin, scale(ray.direction, tDist)));
+    }
+    // Invalid: behind the pinhole, and ahead but far outside the film.
+    pushConnect(camera, spec, basis, add(spec.position, scale(forward, -10)));
+    pushConnect(camera, spec, basis, add(add(spec.position, scale(right, 1000)), forward));
+  }
+
   return {
     id: 'PAR-endpoints',
     library: [endpointsWgsl],
@@ -124,6 +177,29 @@ fn apply(in_base: u32, out_base: u32) {
 }`,
         inputs: new Float32Array(sampleIn),
         expected: new Float64Array(sampleExp),
+      },
+      {
+        name: 'camera_connect (roundtrips + invalid points, two cameras)',
+        tier: 'relative',
+        tolerance: 1e-5,
+        inputStride: 5,
+        outputStride: 3,
+        wgslApply: `
+fn apply(in_base: u32, out_base: u32) {
+  let p0 = parity_in[in_base];
+  let p1 = parity_in[in_base + 1u];
+  let p2 = parity_in[in_base + 2u];
+  let p3 = parity_in[in_base + 3u];
+  let p4 = parity_in[in_base + 4u];
+  let c = camera_connect(
+    p0.xyz, p1.xyz, p2.xyz, p3.xyz, p0.w, p1.w, p2.w,
+    p4.xyz, ${IMAGE}.0, ${IMAGE}.0);
+  parity_out[out_base] = vec4f(f32(c.valid), f32(c.pixel_x), f32(c.pixel_y), c.distance);
+  parity_out[out_base + 1u] = vec4f(c.to_camera, c.cos_theta);
+  parity_out[out_base + 2u] = vec4f(c.importance, 0.0, 0.0, 0.0);
+}`,
+        inputs: new Float32Array(connectIn),
+        expected: new Float64Array(connectExp),
       },
     ],
   };

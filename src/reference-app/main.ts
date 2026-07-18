@@ -23,8 +23,16 @@ import { PinholeCamera, type PinholeCameraSpec } from '../endpoints';
 import { acquireDevice, type DeviceContext } from '../engine/device';
 import { R0Renderer } from '../engine/r0';
 import { WavefrontRenderer } from '../engine/wavefront';
+import { LightWavefrontRenderer } from '../engine/light-wavefront';
 import { packScene } from '../engine/scene-pack';
-import { Film, buildBallOnPlane, buildCornellBox, renderSample, type Scene } from '../reference';
+import {
+  Film,
+  buildBallOnPlane,
+  buildCornellBox,
+  renderLightSlot,
+  renderSample,
+  type Scene,
+} from '../reference';
 import { parseCieCsv, srgbEncode, xyzToLinearSrgb } from '../spectral';
 import { Microscope, renderScanHtml, type EngineKind } from './microscope';
 
@@ -77,7 +85,14 @@ let cpuCursor = 0;
 let paused = false;
 
 let gpuCtx: DeviceContext | null = null;
-let gpu: R0Renderer | WavefrontRenderer | null = null;
+let gpu: R0Renderer | WavefrontRenderer | LightWavefrontRenderer | null = null;
+
+/** Light mode (design/09): both sides trace from the emitter — the CPU per
+ * slot per wave, the GPU as the light wavefront. Same twin bridge, second
+ * occupant. */
+function lightMode(): boolean {
+  return engineSelect.value === 'light';
+}
 let gpuSpp = 0;
 let gpuFilm: Float32Array | null = null;
 let gpuReadPending = false;
@@ -101,16 +116,18 @@ function restart(): void {
     const packed = packScene(scene, observer);
     const engine = engineSelect.value;
     gpu =
-      engine === 'r0'
-        ? R0Renderer.create(gpuCtx, packed, built.camera, engineOptions)
-        : WavefrontRenderer.create(
-            gpuCtx,
-            packed,
-            built.camera,
-            engineOptions,
-            engine === 'r1' ? 'r1' : 'r2',
-            'aos',
-          );
+      engine === 'light'
+        ? LightWavefrontRenderer.create(gpuCtx, packed, built.camera, engineOptions)
+        : engine === 'r0'
+          ? R0Renderer.create(gpuCtx, packed, built.camera, engineOptions)
+          : WavefrontRenderer.create(
+              gpuCtx,
+              packed,
+              built.camera,
+              engineOptions,
+              engine === 'r1' ? 'r1' : 'r2',
+              'aos',
+            );
   }
 }
 
@@ -226,11 +243,17 @@ function cpuTick(): void {
     while (performance.now() < deadline) {
       const px = cpuCursor % SIZE;
       const py = Math.floor(cpuCursor / SIZE);
-      renderSample(scene, camera, observer, film, px, py, cpuSampleIndex, options);
+      if (lightMode()) {
+        renderLightSlot(scene, camera, observer, film, px, py, cpuSampleIndex, options);
+      } else {
+        renderSample(scene, camera, observer, film, px, py, cpuSampleIndex, options);
+      }
       cpuCursor++;
       if (cpuCursor === SIZE * SIZE) {
         cpuCursor = 0;
         cpuSampleIndex++;
+        // One completed light wave = +1 spp everywhere (design/09).
+        if (lightMode()) film.tallyWave();
       }
     }
     presentCpu();
@@ -267,21 +290,57 @@ async function runCompare(): Promise<void> {
     gpuSpp += GPU_BATCH_SPP;
   }
   gpuFilm = await gpu.readFilm();
+  // Light mode: the GPU-determinism gate from experiment 009 (fixed-point
+  // film ⇒ the whole wave sequence must be bit-reproducible): rebuild the
+  // renderer, re-run the identical waves, compare the film bytewise.
+  let gpuDeterministic: boolean | undefined;
+  if (lightMode() && gpuCtx) {
+    const built = configs[sceneSelect.value]!();
+    const second = LightWavefrontRenderer.create(
+      gpuCtx,
+      packScene(built.scene, observer),
+      built.camera,
+      {
+        width: SIZE,
+        height: SIZE,
+        seed: SEED,
+        maxDepth: MAX_DEPTH,
+      },
+    );
+    for (let wave = 0; wave < COMPARE_SPP; wave++) second.renderWave(wave);
+    const secondFilm = await second.readFilm();
+    gpuDeterministic = gpuFilm.length === secondFilm.length;
+    const a = new Uint32Array(gpuFilm.buffer);
+    const b = new Uint32Array(secondFilm.buffer);
+    for (let i = 0; gpuDeterministic && i < a.length; i++) {
+      if (a[i] !== b[i]) gpuDeterministic = false;
+    }
+  }
   // CPU to target spp, synchronously.
   const options = { width: SIZE, height: SIZE, maxDepth: MAX_DEPTH, seed: SEED };
   for (let s = 0; s < COMPARE_SPP; s++) {
     for (let py = 0; py < SIZE; py++) {
       for (let px = 0; px < SIZE; px++) {
-        renderSample(scene, camera, observer, film, px, py, s, options);
+        if (lightMode()) renderLightSlot(scene, camera, observer, film, px, py, s, options);
+        else renderSample(scene, camera, observer, film, px, py, s, options);
       }
     }
+    if (lightMode()) film.tallyWave();
     cpuSampleIndex = s + 1;
   }
   presentCpu();
   presentGpu();
   showCompare();
   console.log('COMPARE_JSON_BEGIN');
-  console.log(JSON.stringify({ scene: sceneSelect.value, size: SIZE, ...compareMetrics() }));
+  console.log(
+    JSON.stringify({
+      scene: sceneSelect.value,
+      size: SIZE,
+      mode: lightMode() ? 'light' : 'camera',
+      ...(gpuDeterministic === undefined ? {} : { gpuDeterministic }),
+      ...compareMetrics(),
+    }),
+  );
   console.log('COMPARE_JSON_END');
   logChunked('CPU_IMAGE', cpuCanvas.toDataURL('image/png'));
   logChunked('GPU_IMAGE', gpuCanvas.toDataURL('image/png'));
@@ -422,7 +481,12 @@ if (compareSpec) {
   const requested = params.get('scene');
   if (requested && configs[requested]) sceneSelect.value = requested;
   const engineParam = params.get('engine');
-  if (engineParam === 'r0' || engineParam === 'r1' || engineParam === 'r2') {
+  if (
+    engineParam === 'r0' ||
+    engineParam === 'r1' ||
+    engineParam === 'r2' ||
+    engineParam === 'light'
+  ) {
     engineSelect.value = engineParam;
   }
   restart();
