@@ -1,8 +1,16 @@
 # 03 — Wavefront Decomposition: stages, queues, and the seam ladder
 
-**Status:** Accepted (owner approval 2026-07-17; the physical decomposition
-default is deliberately left to experiment 001 on the real slice — this document
-fixes the candidates, the queue idiom, the framing, and the seam ladder.)
+**Status:** Accepted (owner approval 2026-07-17). **Decomposition default
+decided by experiment 001 (same date): R1, the one-fused-stage-per-bounce
+wavefront, in AoS layout (experiment 002)** — which measured _faster than the
+megakernel_ on the real slice (R1/R0 = 0.73–0.92 across depths): the
+crossover no synthetic probe found exists on the real workload, so the
+committed architecture and the fastest variant coincide. R0 stays the
+standing instrument; R2's boundary measured as pure tax at this census
+(13–30% over R1), so the intersect/shade seam stays functional with its BVH
+trigger unchanged. Layout: AoS adopted — hybrid tied on R1, lost 37% on R2,
+and violates the 8-storage-buffer portable floor; reopening condition is
+field-access _selectivity_ (see experiment 002, finding 1).
 
 The identity document committed Ariadne to wavefront-native execution; milestone 0
 measured what stage boundaries cost on this platform and found the split tax bounded

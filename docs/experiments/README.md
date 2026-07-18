@@ -64,9 +64,12 @@ Contents:
 - `000-milestone-0-probes.md` — the founding entries (P1–P5c), recorded before
   this convention existed; summary and pointers into design/02.
 - `001-decomposition-real-slice.md` — megakernel vs R1 vs R2 on the real
-  milestone-1 workload (skeleton; predictions registered 2026-07-17, run pending).
-- `002-queue-record-layout.md` — AoS vs chunked hybrid for records-in-queues on
-  the real slice (skeleton; prediction registered 2026-07-17, runs after 001).
+  workload: **the crossover exists** — the fused wavefront beats the megakernel
+  (R1/R0 = 0.73–0.92); prediction wrong, evidence-tier rule vindicated; R1
+  adopted as milestone 1's decomposition.
+- `002-queue-record-layout.md` — AoS vs hybrid on the real slice: hybrid ties
+  or loses (prediction wrong again); AoS adopted; the rule sharpens to
+  field-access _selectivity_; hybrid also violates the 8-buffer floor.
 - `003-spectral-twin-parity.md` — the first twin-parity run: the wavelength map
   measured at ≤1–2 ulp (not bit-exact — prediction wrong, fallback posture
   absorbed it), tolerance twins far inside their gates.

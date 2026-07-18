@@ -24,6 +24,7 @@ import { runP4 } from './p4-bandwidth/p4';
 import { runP5 } from './p5-split-vs-fused/p5';
 import { runP5b } from './p5b-realistic-divergence/p5b';
 import { runP5c } from './p5c-optimization-ladder/p5c';
+import { runRLadder } from './r-ladder/rladder';
 
 const capabilitiesEl = document.getElementById('capabilities')!;
 const buttonsEl = document.getElementById('buttons')!;
@@ -74,6 +75,7 @@ async function main(): Promise<void> {
       'Parity — endpoints twin',
       (c, r) => runMirrorSuite(c, r, endpointsMirrorSuite(endpointsWgsl)),
     ],
+    ['R-ladder (experiments 001/002)', runRLadder],
   ];
 
   const allButtons: HTMLButtonElement[] = [];

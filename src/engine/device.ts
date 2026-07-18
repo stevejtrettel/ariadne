@@ -36,6 +36,13 @@ export async function acquireDevice(): Promise<DeviceContext> {
       ...(hasTimestamps ? (['timestamp-query'] as GPUFeatureName[]) : []),
       ...(hasSubgroups ? (['subgroups'] as GPUFeatureName[]) : []),
     ],
+    // Detect-and-exploit (docs/overview/02): the hybrid queue layout needs 10
+    // storage buffers per stage; request whatever this adapter offers beyond
+    // the 8-buffer floor. Designs must still *work* at the floor — hybrid is
+    // access-pattern machinery, conditional by nature (design/03).
+    requiredLimits: {
+      maxStorageBuffersPerShaderStage: adapter.limits.maxStorageBuffersPerShaderStage,
+    },
   });
   // A validation error no-ops the offending work but the frame "succeeds" —
   // results computed from no-op dispatches look plausible and are garbage

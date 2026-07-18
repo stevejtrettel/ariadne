@@ -59,14 +59,55 @@ intersect/shade seam stays a function boundary until the BVH trigger fires.
 
 ## Results
 
-Pending.
+**Device row 1** — 2026-07-17, Apple silicon (`apple metal-3`), HeadlessChrome
+150.0.0.0, macOS; R-ladder probe, 256², ms per 1-spp wave, median of 8 waves
+after warmup (performance.now is 0.1 ms-quantized headless — ratios are the
+instrument, per the standing methodology).
+
+| depth | R0 (mega) | R1 (fused wf) | R2 (split wf) | R1/R0    | R2/R0 | R2/R1 |
+| ----- | --------- | ------------- | ------------- | -------- | ----- | ----- |
+| 4     | 2.8       | 2.3           | 2.6           | **0.82** | 0.93  | 1.13  |
+| 8     | 3.7       | 2.7           | 3.5           | **0.73** | 0.95  | 1.30  |
+| 16    | 3.9       | 3.6           | 4.1           | **0.92** | 1.05  | 1.14  |
+
+Correctness (96², 8 spp, depth 8, vs the R0 anchor — which experiment 005
+verified against the CPU reference): R1 agrees at **9.6e-8** mean relative
+(zero flipped pixels, both layouts); R2 at 1.1e-4 mean with **exactly one
+flipped pixel** — (41,66), CPU-side Y = 2.07 (bright: plausibly light seen
+via the mirror, maximally threshold-sensitive) vs GPU-side 0. Consistent with
+per-module FMA scheduling flipping a silhouette-grazing intersection for all
+of that pixel's samples; the microscope's first named target.
 
 ## Findings
 
-Pending. (Tier when they arrive: **real-workload** — these settle the milestone-1
-default until conditions change: material census growth, BVH arrival, hardware.)
+All **real-workload tier**:
+
+1. **The crossover exists: the fused wavefront beats the megakernel on the
+   real workload** — R1/R0 = 0.73–0.92 across depths. Every synthetic P5
+   probe found the opposite; P5b finding 3 named the conditions that would
+   flip it (real per-bounce work making wasted warp lanes dominate machinery)
+   and the real slice supplies them. The evidence-tier rule is vindicated in
+   the strongest way: synthetic-tier "fuse by default" was the right
+   _default_ and the wrong _conclusion_, which is exactly why the rule
+   forbade calling it a conclusion.
+2. **Milestone 1's physical decomposition default is R1** — the committed
+   architecture and the fastest variant, simultaneously. R0 remains the
+   standing instrument.
+3. **R2's boundary is pure tax at this census** (13–30% over R1), as
+   design/03 predicted for closed-form intersection with two cheap
+   materials. The intersect/shade seam stays a function boundary with its
+   trigger unchanged (BVH arrival).
+4. **Prediction audit: the headline prediction was wrong.** Pre-registered:
+   monotone R0 < R1 < R2, no crossover at milestone-1 material costs.
+   Measured: R1 < R2 ≈ R0. The 001 skeleton's own contingency clause ("if
+   (2) inverts, the megakernel-friendly reading of the entire P5 family was
+   wrong") fired. Prediction 4 (R2/R1 a modest roughly-depth-independent
+   tax) was right.
 
 ## Follow-ups
 
-Pending; at minimum, experiment 002 (record layout) runs on the winner, and the
-seam-ladder triggers in design/03 get re-examined against the measured ratios.
+- Experiment 002's layout verdict is recorded in its own entry (AoS adopted).
+- Re-measure the ladder when the material census grows or a BVH lands — R2's
+  seam trigger and R0's instrument role both stand.
+- The flipped pixel (41,66) is the replay bridge part 2's first concrete
+  case: single-path microscopy should explain it mechanically.

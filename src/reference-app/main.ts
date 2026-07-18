@@ -16,6 +16,7 @@ import cieCsv from '../../data/cie/CIE_xyz_1931_2deg.csv?raw';
 import { PinholeCamera, type PinholeCameraSpec } from '../endpoints';
 import { acquireDevice, type DeviceContext } from '../engine/device';
 import { R0Renderer } from '../engine/r0';
+import { WavefrontRenderer } from '../engine/wavefront';
 import { packScene } from '../engine/scene-pack';
 import { Film, buildBallOnPlane, buildCornellBox, renderSample, type Scene } from '../reference';
 import { parseCieCsv, srgbEncode, xyzToLinearSrgb } from '../spectral';
@@ -42,6 +43,7 @@ const configs: Record<string, () => { scene: Scene; camera: PinholeCameraSpec }>
 const cpuCanvas = document.querySelector<HTMLCanvasElement>('#cpu-view')!;
 const gpuCanvas = document.querySelector<HTMLCanvasElement>('#gpu-view')!;
 const sceneSelect = document.querySelector<HTMLSelectElement>('#scene')!;
+const engineSelect = document.querySelector<HTMLSelectElement>('#engine')!;
 const pauseButton = document.querySelector<HTMLButtonElement>('#pause')!;
 const restartButton = document.querySelector<HTMLButtonElement>('#restart')!;
 const exposureSlider = document.querySelector<HTMLInputElement>('#exposure')!;
@@ -66,7 +68,7 @@ let cpuCursor = 0;
 let paused = false;
 
 let gpuCtx: DeviceContext | null = null;
-let gpu: R0Renderer | null = null;
+let gpu: R0Renderer | WavefrontRenderer | null = null;
 let gpuSpp = 0;
 let gpuFilm: Float32Array | null = null;
 let gpuReadPending = false;
@@ -85,12 +87,20 @@ function restart(): void {
   gpuSpp = 0;
   gpuFilm = null;
   if (gpuCtx) {
-    gpu = R0Renderer.create(gpuCtx, packScene(scene, observer), built.camera, {
-      width: SIZE,
-      height: SIZE,
-      seed: SEED,
-      maxDepth: MAX_DEPTH,
-    });
+    const engineOptions = { width: SIZE, height: SIZE, seed: SEED, maxDepth: MAX_DEPTH };
+    const packed = packScene(scene, observer);
+    const engine = engineSelect.value;
+    gpu =
+      engine === 'r0'
+        ? R0Renderer.create(gpuCtx, packed, built.camera, engineOptions)
+        : WavefrontRenderer.create(
+            gpuCtx,
+            packed,
+            built.camera,
+            engineOptions,
+            engine === 'r1' ? 'r1' : 'r2',
+            'aos',
+          );
   }
 }
 
@@ -173,8 +183,13 @@ function showCompare(): void {
 
 function gpuTick(): void {
   if (!gpu || paused) return;
-  gpu.renderBatch(gpuSpp, GPU_BATCH_SPP);
-  gpuSpp += GPU_BATCH_SPP;
+  if (gpu instanceof R0Renderer) {
+    gpu.renderBatch(gpuSpp, GPU_BATCH_SPP);
+    gpuSpp += GPU_BATCH_SPP;
+  } else {
+    for (let i = 0; i < GPU_BATCH_SPP; i++) gpu.renderWave(gpuSpp + i);
+    gpuSpp += GPU_BATCH_SPP;
+  }
   if (!gpuReadPending) {
     gpuReadPending = true;
     void gpu.readFilm().then((data_) => {
@@ -230,7 +245,8 @@ async function runCompare(): Promise<void> {
   }
   // GPU to target spp.
   while (gpuSpp < COMPARE_SPP) {
-    gpu.renderBatch(gpuSpp, GPU_BATCH_SPP);
+    if (gpu instanceof R0Renderer) gpu.renderBatch(gpuSpp, GPU_BATCH_SPP);
+    else for (let i = 0; i < GPU_BATCH_SPP; i++) gpu.renderWave(gpuSpp + i);
     gpuSpp += GPU_BATCH_SPP;
   }
   gpuFilm = await gpu.readFilm();
@@ -261,6 +277,7 @@ async function runCompare(): Promise<void> {
 }
 
 sceneSelect.addEventListener('change', restart);
+engineSelect.addEventListener('change', restart);
 restartButton.addEventListener('click', restart);
 pauseButton.addEventListener('click', () => {
   paused = !paused;
