@@ -34,11 +34,14 @@ import {
   type Scene,
 } from '../reference';
 import { parseCieCsv, srgbEncode, xyzToLinearSrgb } from '../spectral';
-import { Microscope, renderScanHtml, type EngineKind } from './microscope';
+import { LightMicroscope, Microscope, renderScanHtml, type EngineKind } from './microscope';
 
 const params = new URLSearchParams(location.search);
 const compareSpec = params.get('compare'); // "<size>,<spp>"
 const microscopeSpec = params.get('microscope'); // "<px>,<py>,<sample|scan>"
+const lightscopeSpec = params.get('lightscope'); // "<slotX>,<slotY>,<wave>"
+const lightfindSpec = params.get('lightfind'); // "<px>,<py>,<wave>"
+const lightdissectSpec = params.get('lightdissect'); // "<px>,<py>"
 const SIZE = compareSpec ? Number(compareSpec.split(',')[0]) : 256;
 const COMPARE_SPP = compareSpec ? Number(compareSpec.split(',')[1] ?? 32) : 0;
 const MAX_DEPTH = 8;
@@ -452,6 +455,123 @@ async function runMicroscope(spec: string): Promise<void> {
   }
 }
 
+/** Headless light microscope (design/07 amendment): transcribe one slot on
+ * both sides and run the light fork protocol. JSON between sentinels. */
+async function runLightscope(spec: string): Promise<void> {
+  const emit = (payload: unknown): void => {
+    logChunked('LIGHTSCOPE_JSON', JSON.stringify(payload));
+    window.close();
+  };
+  const [sxRaw, syRaw, waveRaw] = spec.split(',');
+  const slotX = Number(sxRaw);
+  const slotY = Number(syRaw);
+  const wave = Number(waveRaw ?? 0);
+  const size = Number(params.get('size') ?? 96);
+  const sceneKey = params.get('scene') ?? 'cornell-blocks';
+  const build = configs[sceneKey];
+  if (!build || !Number.isInteger(slotX) || !Number.isInteger(slotY)) {
+    emit({ error: `bad lightscope request: ${spec} scene=${sceneKey}` });
+    return;
+  }
+  try {
+    const ctx = await acquireDevice();
+    const built = build();
+    const scope = new LightMicroscope(ctx, built.scene, built.camera, observer, {
+      width: size,
+      height: size,
+      seed: SEED,
+      maxDepth: MAX_DEPTH,
+    });
+    const result = await scope.inspectSlot(slotX, slotY, wave);
+    emit({ scene: sceneKey, size, seed: SEED, maxDepth: MAX_DEPTH, ...result });
+  } catch (error) {
+    emit({ error: String(error instanceof Error ? (error.stack ?? error.message) : error) });
+  }
+}
+
+/** Headless bin-fork targeting aid (design/07 amendment): the slots whose
+ * splats land near a target pixel, sorted by boundary proximity. */
+async function runLightfind(spec: string): Promise<void> {
+  const emit = (payload: unknown): void => {
+    logChunked('LIGHTFIND_JSON', JSON.stringify(payload));
+    window.close();
+  };
+  const [pxRaw, pyRaw, waveRaw] = spec.split(',');
+  const px = Number(pxRaw);
+  const py = Number(pyRaw);
+  const wave = Number(waveRaw ?? 0);
+  const size = Number(params.get('size') ?? 96);
+  const radius = Number(params.get('radius') ?? 1);
+  const sceneKey = params.get('scene') ?? 'cornell-blocks';
+  const build = configs[sceneKey];
+  if (!build || !Number.isInteger(px) || !Number.isInteger(py)) {
+    emit({ error: `bad lightfind request: ${spec} scene=${sceneKey}` });
+    return;
+  }
+  try {
+    const ctx = await acquireDevice();
+    const built = build();
+    const scope = new LightMicroscope(ctx, built.scene, built.camera, observer, {
+      width: size,
+      height: size,
+      seed: SEED,
+      maxDepth: MAX_DEPTH,
+    });
+    const hits = scope.find(px, py, wave, radius);
+    // Cap the payload — the interesting candidates are at the front (nearest
+    // a pixel boundary).
+    emit({
+      scene: sceneKey,
+      size,
+      target: [px, py],
+      wave,
+      radius,
+      count: hits.length,
+      hits: hits.slice(0, 40),
+    });
+  } catch (error) {
+    emit({ error: String(error instanceof Error ? (error.stack ?? error.message) : error) });
+  }
+}
+
+/** Headless dissection (design/07 amendment acceptance): gather the
+ * boundary-tightest splat candidates for a target pixel across waves, GPU-
+ * trace each, and report the connection anomalies — the attributed→observed
+ * upgrade of experiment 009 part C's bin-fork class. */
+async function runLightdissect(spec: string): Promise<void> {
+  const emit = (payload: unknown): void => {
+    logChunked('LIGHTDISSECT_JSON', JSON.stringify(payload));
+    window.close();
+  };
+  const [pxRaw, pyRaw] = spec.split(',');
+  const px = Number(pxRaw);
+  const py = Number(pyRaw);
+  const size = Number(params.get('size') ?? 128);
+  const waves = Number(params.get('waves') ?? 16);
+  const radius = Number(params.get('radius') ?? 2);
+  const topK = Number(params.get('topk') ?? 40);
+  const sceneKey = params.get('scene') ?? 'cornell-blocks';
+  const build = configs[sceneKey];
+  if (!build || !Number.isInteger(px) || !Number.isInteger(py)) {
+    emit({ error: `bad lightdissect request: ${spec} scene=${sceneKey}` });
+    return;
+  }
+  try {
+    const ctx = await acquireDevice();
+    const built = build();
+    const scope = new LightMicroscope(ctx, built.scene, built.camera, observer, {
+      width: size,
+      height: size,
+      seed: SEED,
+      maxDepth: MAX_DEPTH,
+    });
+    const result = await scope.dissectPixel(px, py, waves, radius, topK);
+    emit({ scene: sceneKey, size, waves, radius, topK, target: [px, py], ...result });
+  } catch (error) {
+    emit({ error: String(error instanceof Error ? (error.stack ?? error.message) : error) });
+  }
+}
+
 sceneSelect.addEventListener('change', restart);
 engineSelect.addEventListener('change', restart);
 restartButton.addEventListener('click', restart);
@@ -493,6 +613,12 @@ if (compareSpec) {
   void runCompare();
 } else if (microscopeSpec) {
   void runMicroscope(microscopeSpec);
+} else if (lightscopeSpec) {
+  void runLightscope(lightscopeSpec);
+} else if (lightfindSpec) {
+  void runLightfind(lightfindSpec);
+} else if (lightdissectSpec) {
+  void runLightdissect(lightdissectSpec);
 } else {
   requestAnimationFrame(cpuTick);
   void initGpu();

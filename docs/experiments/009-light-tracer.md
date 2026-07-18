@@ -260,21 +260,115 @@ Mirror-image strengths on the same integral: the complementarity design/09
 promised, demonstrated. (PT's own bridge on this scene, incidentally:
 meanPixelRel 7.3e-6 — the post-008 scale holding on the current code.)
 
+## Part E — the bin fork, observed (the light microscope)
+
+**Date / device:** 2026-07-18, same Apple metal-3 / Chrome 150 rig.
+**Code:** `src/reference/path-data.ts` (the Layer-2 path-record schema),
+`light-transcript.ts` + light observer hooks in `light-tracer.ts`,
+`compare-light-records.ts` (walk forks vs connection anomalies),
+`engine/light-trace{,-layout}.{ts,wgsl}` (the GPU light trace), the
+`LightMicroscope` + `?lightscope`/`?lightfind`/`?lightdissect` headless
+drivers. Design/07's path-record-vocabulary amendment governs it.
+
+Part C attributed the box-scene bridge residual to a pixel-bin fork class
+"by inference" and named its dissection the light microscope's first target.
+This part builds the microscope (the amendment's second occupant of the
+observer seam) and closes that target.
+
+### Prediction (registered before the dissection)
+
+The worst bridge pixel's disagreement is a bin fork: some slot's camera
+splat has a continuous film coordinate within f32 rounding of an integer
+pixel boundary, and CPU f64 vs GPU f32 floor it to adjacent pixels. Expected
+at a film coordinate whose f64 value sits just below an integer while its
+f32 rounding lands on it.
+
+### Method
+
+`?lightdissect=78,48` on cornell-blocks (128², the part-C worst pixel):
+gather every slot splatting within radius 2 of (78,48) across all 16 waves
+(`findSplattingSlots`, sorted by distance to the nearest pixel boundary),
+GPU-trace the 60 boundary-tightest, and run the light fork protocol on each.
+Camera-side gate first: the light twin bridge re-run with the trace kernels
+present is **byte-identical** to part C (maxPixelRel 0.038970340959452815 to
+18 digits, gpuDeterministic true) — the guarded trace writes changed no
+splat arithmetic, and all pre-existing suites plus the endpoints parity
+(`camera_connect` now including the continuous `film_x`/`film_y` lanes; PASS
+at maxRel 2.8e-5, tolerance measured-loosened to 1e-4 for the sub-pixel
+raster divergence the floor used to hide) stay green.
+
+### Results
+
+1088 candidate splats scanned; the boundary-tightest that GPU-traced was the
+fork. **One bin fork observed:**
+
+| field                | value                                          |
+| -------------------- | ---------------------------------------------- |
+| slot / wave / vertex | (89, 54) / wave 15 / vertex 0 (first bounce)   |
+| CPU (f64) film_x     | **77.99999845942266** → floor → pixel **77**   |
+| GPU (f32) film_x     | **78.0** → floor → pixel **78**                |
+| film_y (both)        | ≈ 48.095 → pixel 48 (agree)                    |
+| ulpGap(film_x)       | **0** — the f64 value's f32 rounding _is_ 78.0 |
+| both deposited       | yes → energy moves (77,48) → **(78,48)**       |
+
+### Findings
+
+1. _(real-workload)_ **The part-C bin-fork class is observed, not
+   inferred.** The mechanism is exactly as predicted: the CPU's f64 raster
+   projection yields film_x = 77.99999845942266 (a hair below 78, floors to
+   77); the identical computation in f32 rounds to 78.0 (floors to 78). The
+   splat deposits into pixel (77,48) on the CPU and **(78,48)** — the
+   bridge's worst pixel — on the GPU. `ulpGap = 0` sharpens the mechanism:
+   the two sides do not disagree on the film point's f32 _value_; they
+   disagree on `floor(f64)` vs `floor(f32-rounding-of-that-f64)` straddling
+   the integer. Energy moves between neighbors, never lost — precisely the
+   `meanYRatio ≈ 1` signature part C reasoned from.
+2. _(method)_ **The targeting aid works.** `find`/`dissectPixel` sort
+   candidates by pixel-boundary proximity; the forking slot was the
+   tightest of 1088 (boundaryDist 1.5e-6), first in the list. Discovered
+   output vs owned identity — the light path's pixel is found by inverse
+   query, not owned — is the asymmetry the amendment flagged, and the aid is
+   its concrete consequence.
+3. _(architecture)_ The path-record vocabulary (subpath + kind-tagged
+   connection, world-space, failed connections recorded) now has two
+   occupants: the camera transcript maps in losslessly via
+   `fromCameraTranscript`, the light record is produced natively. The
+   `geometryView` export is demonstrated (a light record → world-space
+   polyline + connection segments, 1.7 KB JSON; the emission point on the
+   ceiling, segment 0 running to the pinhole) — the seed of the physical
+   path renderer.
+
+### Prediction audit
+
+Right, and precisely so — the fork is a film-coordinate straddle with the
+f64 value just below the integer and the f32 rounding on it, the exact shape
+predicted. The one detail the prediction did not anticipate: `ulpGap = 0`
+(the disagreement is entirely in the floor, not the f32 value) — sharper
+than "CPU and GPU film points straddle the boundary," and only visible
+because the microscope records the continuous coordinate, not just the
+floored pixel.
+
 ## Verdict
 
-All four acceptance items of design/09 are met. The light tracer is live
-on both sides of the twin, gated, deterministic on the GPU, and the film
-idiom is measured-in. Second-occupant moment reached: the accretion audit,
-then the architecture document.
+All four design/09 acceptance items are met, and design/07's path-record
+amendment is met on top: the light microscope is the observer seam's second
+occupant, the bin-fork class is observed with its comparands, and the
+path-data schema is the shared vocabulary the fork protocol, the image, and
+the future physical-path exporter all read. Second-occupant moment reached
+on two seams at once (path construction, and observation): the accretion
+audit next, then the architecture document.
 
 ## Follow-ups
 
 - The **accretion audit** (design/00's second-occupant rule): the
-  BSDF-extension branches now exist in three places (integrator /
-  light-tracer on the CPU, wavefront-shade / light-wavefront on the GPU) —
-  deliberately, pending exactly this audit.
+  BSDF-extension branches now exist in four deliberate copies (integrator /
+  light-tracer on the CPU, wavefront-shade / light-wavefront on the GPU),
+  and the fork protocol in two (camera / light) — pending exactly this
+  audit, which the path-record vocabulary was built to inform.
 - Re-run the P7 replayed-stream row if scenes ever concentrate caustics
   harder than cornell-glass (sun-through-lens class); that is the subgroup
   variant's trigger scenario.
-- The light-path microscope remains deferred; part C's bin-fork class is
-  its first named target if the bridge scale ever needs tightening.
+- Exploration is deferred (design/07 amendment decision 4): click-to-explore
+  from the image, splat overlays, and the physical path renderer consume the
+  schema when the first real exploration need arrives after the architecture
+  document.

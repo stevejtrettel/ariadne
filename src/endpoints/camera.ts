@@ -31,6 +31,11 @@ export interface CameraConnection {
   /** Pixel containing the film point, for a width × height image. */
   readonly pixelX: number;
   readonly pixelY: number;
+  /** The continuous film coordinates the pixel was floored from — the
+   * binning comparand (design/07 amendment): a film point within f32 noise
+   * of an integer boundary can bin differently across the bridge. */
+  readonly filmX: number;
+  readonly filmY: number;
   /** cos θ between the connection and `forward`, measured at the pinhole. */
   readonly cosTheta: number;
   /** W_e = fl² / (A_film · cos³θ): the pinhole importance in the
@@ -106,6 +111,8 @@ export class PinholeCamera {
       distance,
       pixelX: Math.floor(filmX),
       pixelY: Math.floor(filmY),
+      filmX,
+      filmY,
       cosTheta,
       importance:
         (this.spec.focalLength * this.spec.focalLength) / (aFilm * cosTheta * cosTheta * cosTheta),

@@ -24,10 +24,11 @@
 // telescoped to 1 by connection time. Reusing the materials unchanged is
 // exact, not approximate.
 
+import type { CameraConnection } from '../endpoints/camera';
 import { PinholeCamera } from '../endpoints/camera';
 import { sampleQuadArea } from '../endpoints/quad-light';
 import type { Ray } from '../geometry/primitives';
-import { intersect } from '../geometry/primitives';
+import { intersect, intersectTriangle } from '../geometry/primitives';
 import type { Vec3 } from '../geometry/vec';
 import { add, dot, length, negate, orthonormalBasis, scale, sub } from '../geometry/vec';
 import { euclidean } from '../propagator/euclidean';
@@ -35,7 +36,9 @@ import type { SampleStream } from '../sampling';
 import type { Spectral4 } from '../spectral';
 import { evalSpectral4, maxSpectral4, mulSpectral4, scaleSpectral4 } from '../spectral';
 import { ROULETTE_CLAMP, ROULETTE_START, SHADOW_MARGIN, intersectScene } from './integrator';
-import type { Scene } from './scene';
+import type { LightObservation } from './light-transcript';
+import type { CameraConnectionRecord } from './path-data';
+import type { Primitive, Scene } from './scene';
 
 /** The slice's propagator — bound the same way the integrator binds it. */
 const propagator = euclidean;
@@ -66,11 +69,72 @@ function visibleToCamera(scene: Scene, from: Vec3, cameraPosition: Vec3): boolea
   return true;
 }
 
+/** The quad triangle bit, derived the way the GPU derives it — observer-only
+ * (design/07), never on the splat path. Mirrors integrator.ts's helper. */
+function hitSecondTriangle(primitive: Primitive, ray: Ray): boolean {
+  const geometry = primitive.geometry;
+  if (geometry.kind !== 'quad') return false;
+  const [v0, v1, v2] = geometry.vertices;
+  return intersectTriangle(v0, v1, v2, ray, 0) === null;
+}
+
+/** Build a camera-connection record for the transcript (design/07): every
+ * attempt is recorded — a null connection (out of frame / behind camera),
+ * an occluded one, or a deposited one — so the failures are data too. */
+function cameraConnectionRecord(
+  fromVertex: number,
+  connection: CameraConnection | null,
+  cosVertex: number,
+  occluded: boolean | null,
+  contribution: Spectral4 | null,
+): CameraConnectionRecord {
+  if (connection === null) {
+    return {
+      kind: 'camera',
+      fromVertex,
+      valid: false,
+      filmX: 0,
+      filmY: 0,
+      pixelX: -1,
+      pixelY: -1,
+      toCamera: { x: 0, y: 0, z: 0 },
+      distance: 0,
+      cosTheta: 0,
+      cosVertex: 0,
+      importance: 0,
+      occluded: null,
+      contribution: null,
+    };
+  }
+  return {
+    kind: 'camera',
+    fromVertex,
+    valid: true,
+    filmX: connection.filmX,
+    filmY: connection.filmY,
+    pixelX: connection.pixelX,
+    pixelY: connection.pixelY,
+    toCamera: connection.toCamera,
+    distance: connection.distance,
+    cosTheta: connection.cosTheta,
+    cosVertex,
+    importance: connection.importance,
+    occluded,
+    contribution,
+  };
+}
+
 /**
  * Trace the light path identified by (stream, wavelengths) and return its
  * camera splats. Pure in its arguments, like `tracePath`: the whole path is
  * a function of its SampleKey — the replay invariant carried over to slot
  * identity (design/09, decision 2).
+ *
+ * The optional observation records every decision as the light microscope's
+ * CPU transcript (design/07 amendment): every hook argument is a value this
+ * function computed anyway, and — via optional-chaining short-circuit — an
+ * absent observation evaluates none of the record-building, so the function
+ * is arithmetically identical to its unobserved form (the LT twin gate).
  */
 export function traceLightPath(
   scene: Scene,
@@ -80,7 +144,9 @@ export function traceLightPath(
   maxDepth: number,
   width: number,
   height: number,
+  observation?: LightObservation,
 ): LightSplat[] {
+  const obs = observation;
   const splats: LightSplat[] = [];
   const lightPrimitive = scene.primitives[scene.lightIndex]!;
   if (lightPrimitive.geometry.kind !== 'quad') throw new Error('the slice light must be a quad');
@@ -90,27 +156,51 @@ export function traceLightPath(
   // --- Emission position: uniform by area (the endpoint block's first two
   // axes under their emission aliases; p_A in area measure).
   const emission = sampleQuadArea(lightPrimitive.geometry, stream.emissionPosition());
+  obs?.hooks.emissionBegin?.(
+    obs.identity,
+    lambdas,
+    obs.pdfSum,
+    emission.point,
+    emission.normal,
+    emission.pdfArea,
+  );
 
   // --- The emission vertex itself connects — the camera sees the emitter.
   // splat₀ = Le · cosθ_v · V · fl² / (A_film · d² · cos³θ · p_A), Le
-  // one-sided: the front face only.
+  // one-sided: the front face only. The attempt is recorded whatever branch
+  // it takes.
   const emissionConnection = camera.connect(emission.point, width, height);
+  let emissionCosV = 0;
+  let emissionOccluded: boolean | null = null;
+  let emissionContribution: Spectral4 | null = null;
   if (emissionConnection !== null) {
-    const cosV = dot(emission.normal, emissionConnection.toCamera);
-    if (cosV > 0) {
+    emissionCosV = dot(emission.normal, emissionConnection.toCamera);
+    if (emissionCosV > 0) {
       const origin = propagator.offsetOrigin(emission.point, emission.normal);
-      if (visibleToCamera(scene, origin, camera.position)) {
+      const blocked = !visibleToCamera(scene, origin, camera.position);
+      emissionOccluded = blocked;
+      if (!blocked) {
         const g =
-          (cosV * emissionConnection.importance) /
+          (emissionCosV * emissionConnection.importance) /
           (emissionConnection.distance * emissionConnection.distance * emission.pdfArea);
+        emissionContribution = scaleSpectral4(le, g);
         splats.push({
           pixelX: emissionConnection.pixelX,
           pixelY: emissionConnection.pixelY,
-          value: scaleSpectral4(le, g),
+          value: emissionContribution,
         });
       }
     }
   }
+  obs?.hooks.emissionConnection?.(
+    cameraConnectionRecord(
+      -1,
+      emissionConnection,
+      emissionCosV,
+      emissionOccluded,
+      emissionContribution,
+    ),
+  );
 
   // --- Emission direction: cosine-weighted on the front hemisphere (the
   // polar map, as in Lambertian.sample), p_ω = cosθ₀/π. The initial
@@ -124,8 +214,13 @@ export function traceLightPath(
     add(scale(t, r * Math.cos(phi)), scale(b, r * Math.sin(phi))),
     scale(emission.normal, Math.sqrt(Math.max(0, 1 - u1))),
   );
+  obs?.hooks.emissionDirection?.(direction);
   const cos0 = dot(direction, emission.normal);
-  if (cos0 <= 0) return splats;
+  if (cos0 <= 0) {
+    obs?.hooks.terminal?.('absorbed');
+    obs?.hooks.end?.();
+    return splats;
+  }
   const pdfDirection = cos0 / Math.PI;
   let throughput = scaleSpectral4(le, cos0 / (emission.pdfArea * pdfDirection));
   let ray: Ray = {
@@ -133,14 +228,35 @@ export function traceLightPath(
     direction,
   };
 
+  let terminal: 'miss' | 'absorbed' | 'roulette' | 'maxDepth' | null = null;
   for (let bounce = 0; bounce < maxDepth; bounce++) {
+    obs?.hooks.vertexBegin?.(bounce);
     const hit = intersectScene(scene, ray);
-    if (hit === null) break; // open sky: the light path leaves the scene
+    if (hit === null) {
+      obs?.hooks.miss?.();
+      terminal = 'miss';
+      break; // open sky: the light path leaves the scene
+    }
     const wo = negate(ray.direction); // toward the previous vertex
+    if (obs) {
+      obs.hooks.hit?.({
+        prim: scene.primitives.indexOf(hit.primitive),
+        t: hit.t,
+        position: hit.position,
+        normal: hit.normal,
+        secondTriangle: hitSecondTriangle(hit.primitive, ray),
+      });
+    }
 
     // --- Connect this vertex to the camera. `evaluate` is null for delta
     // materials (a specular vertex cannot connect) and for wrong-side
-    // arrivals — the material owns its sidedness, as in NEE.
+    // arrivals — the material owns its sidedness, as in NEE. The camera
+    // connection is *recorded* exactly when the GPU kernel attempts one: a
+    // continuous (non-delta) material arrived at from the front — so the two
+    // traces agree on connection presence (design/07 amendment). The splat
+    // path is unchanged (camera.connect is still called for every vertex; the
+    // record gate is observation-only).
+    const canConnect = !hit.primitive.material.delta && dot(wo, hit.normal) > 0;
     const connection = camera.connect(hit.position, width, height);
     if (connection !== null) {
       const evaluation = hit.primitive.material.evaluate(
@@ -149,18 +265,31 @@ export function traceLightPath(
         hit.normal,
         lambdas,
       );
+      let cosV = 0;
+      let occluded: boolean | null = null;
+      let contribution: Spectral4 | null = null;
       if (evaluation !== null) {
+        cosV = dot(connection.toCamera, hit.normal);
         const origin = propagator.offsetOrigin(hit.position, hit.normal);
-        if (visibleToCamera(scene, origin, camera.position)) {
-          const cosV = dot(connection.toCamera, hit.normal);
+        const blocked = !visibleToCamera(scene, origin, camera.position);
+        occluded = blocked;
+        if (!blocked) {
           const g = (cosV * connection.importance) / (connection.distance * connection.distance);
+          contribution = scaleSpectral4(mulSpectral4(throughput, evaluation.f), g);
           splats.push({
             pixelX: connection.pixelX,
             pixelY: connection.pixelY,
-            value: scaleSpectral4(mulSpectral4(throughput, evaluation.f), g),
+            value: contribution,
           });
         }
       }
+      if (canConnect) {
+        obs?.hooks.cameraConnection?.(
+          cameraConnectionRecord(bounce, connection, cosV, occluded, contribution),
+        );
+      }
+    } else if (canConnect) {
+      obs?.hooks.cameraConnection?.(cameraConnectionRecord(bounce, null, 0, null, null));
     }
 
     // --- Extend by BSDF sampling: the same throughput update, spawn
@@ -174,16 +303,33 @@ export function traceLightPath(
       stream.bsdfLobe(bounce),
       stream.bsdfDirection(bounce),
     );
-    if (bsdfSample === null) break;
+    if (bsdfSample === null) {
+      obs?.hooks.event?.({ kind: 'absorbed' });
+      terminal = 'absorbed';
+      break;
+    }
     if (bsdfSample.kind === 'continuous') {
       const cosTheta = dot(bsdfSample.direction, hit.normal);
       throughput = mulSpectral4(
         throughput,
         scaleSpectral4(bsdfSample.f, cosTheta / bsdfSample.pdf),
       );
+      obs?.hooks.event?.({
+        kind: 'continuous',
+        wi: bsdfSample.direction,
+        pdfSolidAngle: bsdfSample.pdf,
+      });
     } else {
       throughput = mulSpectral4(throughput, bsdfSample.weight);
+      obs?.hooks.event?.({
+        kind: 'delta',
+        wi: bsdfSample.direction,
+        lobe: bsdfSample.lobe,
+        uLobe: bsdfSample.uLobe,
+        fresnelF: bsdfSample.fresnelF,
+      });
     }
+    obs?.hooks.throughputAfter?.(throughput);
     // Spawn on the side the new direction leaves through, as in PT.
     const spawnNormal = dot(bsdfSample.direction, hit.normal) < 0 ? negate(hit.normal) : hit.normal;
     ray = {
@@ -194,9 +340,17 @@ export function traceLightPath(
     // --- Russian roulette: same start bounce, same clamp, same axis.
     if (bounce >= ROULETTE_START) {
       const q = Math.min(Math.max(maxSpectral4(throughput), ROULETTE_CLAMP[0]), ROULETTE_CLAMP[1]);
-      if (stream.roulette(bounce) >= q) return splats;
+      const u = stream.roulette(bounce);
+      if (u >= q) {
+        obs?.hooks.roulette?.({ q, u, survived: false });
+        terminal = 'roulette';
+        break;
+      }
+      obs?.hooks.roulette?.({ q, u, survived: true });
       throughput = scaleSpectral4(throughput, 1 / q);
     }
   }
+  obs?.hooks.terminal?.(terminal ?? 'maxDepth');
+  obs?.hooks.end?.();
   return splats;
 }

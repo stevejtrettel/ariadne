@@ -67,6 +67,32 @@ The scene configurations:
   (hero + rotation), radiance per lane, divided by the wavelength-pdf sum
   through the distribution seam at film time.
 
+## The path-record vocabulary and the light microscope (design/07 amendment)
+
+The second occupant of the observer seam — light paths — and the schema both
+families produce:
+
+- **`path-data.ts`** — the Layer-2 record (design/07 amendment): `PathRecord`
+  = a `SubpathRecord`-shaped walk (endpoint header, ordered `VertexRecord`s
+  with their scatter comparands) plus a kind-tagged `ConnectionRecord[]`
+  (`camera` splats today; `nee`/`emissive-hit` carried by the camera
+  converter; `vertex-vertex`/`merge`/`manifold` are the named future kinds).
+  World-space, failed connections recorded. `fromCameraTranscript` maps the
+  camera transcript in losslessly (the PT pipeline is untouched);
+  `geometryView` is the pure world-space export (polyline + connection
+  segments) — the seed of the physical path renderer.
+- **`light-transcript.ts`** — the `LightPathObserver` hooks + builder,
+  threaded through `traceLightPath` under the standing rules (every argument
+  already computed; an absent observer is arithmetically invisible — the LT
+  twin gate proves it). `transcribeLightSlot` and `findSplattingSlots` (the
+  bin-fork targeting aid) live in `render.ts`.
+- **`compare-light-records.ts`** — the light fork protocol: **walk forks**
+  (intersection / event / roulette) stop comparison; **connection
+  anomalies** (bin fork, visibility/validity flip) are recorded and
+  comparison continues, because a splat is a side-effect of the walk, not
+  its future. Shares `ulpDiff32`/`Reporter`/scales with the camera
+  comparator; unifying the two is the accretion audit's question.
+
 ## The path microscope's CPU side (design/07)
 
 Two additions ride the reference without disturbing it (hash-gated

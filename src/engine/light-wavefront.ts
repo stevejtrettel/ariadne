@@ -7,19 +7,27 @@
 
 import pathRecordWgsl from './path-record.wgsl?raw';
 import lightWgsl from './light-wavefront.wgsl?raw';
+import lightTraceWgsl from './light-trace.wgsl?raw';
 import setupWgsl from './setup.wgsl?raw';
 
 import type { PinholeCameraSpec } from '../endpoints/camera';
+import type { PathRecord } from '../reference/path-data';
 import { assembleShader } from './assemble';
 import type { DeviceContext } from './device';
+import {
+  decodeLightTrace,
+  emitLightTraceLayoutWgsl,
+  lightTraceBufferBytes,
+  poisonLightTraceData,
+} from './light-trace-layout';
 import { PATH_RECORD, emitRecordWgsl, queueStreamBytes } from './record-layout';
 import {
   CORE_SNIPPETS,
   UNIFORM_BYTES,
   buildUniformData,
   createSceneBuffers,
-  createTraceBuffer,
   readFilmBuffer,
+  setDebugTarget,
   type RenderOptions,
 } from './render-shared';
 import type { PackedScene } from './scene-pack';
@@ -41,6 +49,7 @@ export class LightWavefrontRenderer {
     private readonly filmBuffer: GPUBuffer,
     private readonly queues: readonly [Queue, Queue],
     private readonly argsBuffer: GPUBuffer,
+    private readonly traceBuffer: GPUBuffer,
     private readonly pipelines: Record<string, GPUComputePipeline>,
     private readonly renderGroups: { bg0: GPUBindGroup; bg1: GPUBindGroup },
     private readonly queueGroups: Map<string, GPUBindGroup>,
@@ -82,9 +91,13 @@ export class LightWavefrontRenderer {
       size: capacity * 16,
       usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST | GPUBufferUsage.COPY_SRC,
     });
-    // The trace buffer exists only to satisfy the shared trace bindings —
-    // the light-path microscope is a named deferral (design/09, Boundaries).
-    const traceBuffer = createTraceBuffer(device, options.maxDepth);
+    // The light-microscope trace buffer (design/07 amendment): the light
+    // layout, distinct from the camera one; written guarded, read by
+    // traceSlot.
+    const traceBuffer = device.createBuffer({
+      size: lightTraceBufferBytes(options.maxDepth),
+      usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST | GPUBufferUsage.COPY_SRC,
+    });
     // The contended splat plane: 3 quanta accumulators per pixel, zeroed at
     // creation and re-zeroed by every resolve.
     const splatBuffer = device.createBuffer({
@@ -133,6 +146,8 @@ export class LightWavefrontRenderer {
         ...CORE_SNIPPETS,
         emitRecordWgsl(PATH_RECORD, 'aos'),
         pathRecordWgsl,
+        emitLightTraceLayoutWgsl(),
+        lightTraceWgsl,
         lightWgsl,
       ]),
     });
@@ -212,6 +227,7 @@ export class LightWavefrontRenderer {
       filmBuffer,
       queues,
       argsBuffer,
+      traceBuffer,
       pipelines,
       { bg0, bg1 },
       queueGroups,
@@ -282,4 +298,51 @@ export class LightWavefrontRenderer {
       this.options.width * this.options.height,
     );
   }
+
+  /** The light microscope's GPU side (design/07 amendment): point the debug
+   * uniform at one slot of one wave, render that wave over a poisoned light
+   * trace buffer, and decode the dump into the shared PathRecord. The film
+   * splat is discarded — traceSlot is a diagnostic, not accumulation. */
+  async traceSlot(slotX: number, slotY: number, wave: number): Promise<PathRecord> {
+    setDebugTarget(this.uniformData, {
+      pixelX: slotX,
+      pixelY: slotY,
+      sampleIndex: wave,
+      width: this.options.width,
+    });
+    this.ctx.device.queue.writeBuffer(
+      this.traceBuffer,
+      0,
+      poisonLightTraceData(this.options.maxDepth),
+    );
+    this.renderWave(wave);
+    const raw = await readLightTrace(this.ctx.device, this.traceBuffer, this.options.maxDepth);
+    setDebugTarget(this.uniformData, null);
+    return decodeLightTrace(raw, {
+      key: { pixelX: slotX, pixelY: slotY, sampleIndex: wave, seed: this.options.seed },
+      width: this.options.width,
+      maxDepth: this.options.maxDepth,
+    });
+  }
+}
+
+/** Read back the light trace buffer as f32. */
+async function readLightTrace(
+  device: GPUDevice,
+  buffer: GPUBuffer,
+  maxDepth: number,
+): Promise<Float32Array> {
+  const byteLength = lightTraceBufferBytes(maxDepth);
+  const staging = device.createBuffer({
+    size: byteLength,
+    usage: GPUBufferUsage.COPY_DST | GPUBufferUsage.MAP_READ,
+  });
+  const encoder = device.createCommandEncoder();
+  encoder.copyBufferToBuffer(buffer, 0, staging, 0, byteLength);
+  device.queue.submit([encoder.finish()]);
+  await staging.mapAsync(GPUMapMode.READ);
+  const data = new Float32Array(staging.getMappedRange().slice(0));
+  staging.unmap();
+  staging.destroy();
+  return data;
 }

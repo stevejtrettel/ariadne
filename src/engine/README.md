@@ -63,3 +63,10 @@ flag.
   records in all three R-ladder kernels, decoded host-side into the shared
   `PathTranscript` type (reference/transcript.ts). `traceSample(px, py, s)`
   on both renderer classes; zero cost when the debug uniform is clear.
+- `light-trace-layout.ts` + `light-trace.wgsl` — the _light_ microscope's
+  dump (design/07 amendment): a distinct layout (per-vertex camera-connection
+  record where the camera path carries emissive+NEE), guarded writes in the
+  light kernels over the shared `trace` binding, decoded into the light-family
+  `PathRecord` (reference/path-data.ts). `LightWavefrontRenderer.traceSlot`;
+  the splat arithmetic is byte-identical with or without tracing (verified by
+  the unchanged light twin bridge).

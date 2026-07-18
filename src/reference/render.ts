@@ -5,6 +5,9 @@
 // reproduce.
 
 import { HashProvider, RecordingProvider, SampleStream } from '../sampling';
+import type { LightObservation, LightPathObserver } from './light-transcript';
+import { LightTranscriptBuilder } from './light-transcript';
+import type { PathRecord } from './path-data';
 import {
   pathWavelengths,
   uniformDistribution,
@@ -118,6 +121,7 @@ export function renderLightSlot(
   slotY: number,
   wave: number,
   options: Pick<LightRenderOptions, 'width' | 'height' | 'maxDepth' | 'seed'>,
+  lightObserver?: LightPathObserver,
 ): void {
   const key = {
     pixelX: slotX,
@@ -129,6 +133,12 @@ export function renderLightSlot(
   const wavelengthU = stream.wavelength();
   const lambdas = pathWavelengths(wavelengthU);
   const pdfSum = wavelengthPdfSum(uniformDistribution, wavelengthU);
+  // The microscope seam (design/07 amendment): with an observer, bundle the
+  // identity and pdfSum the tracer does not otherwise hold; without one,
+  // nothing is passed and the trace is arithmetically identical.
+  const observation: LightObservation | undefined = lightObserver
+    ? { hooks: lightObserver, identity: { family: 'light', key }, pdfSum }
+    : undefined;
   const splats = traceLightPath(
     scene,
     camera,
@@ -137,6 +147,7 @@ export function renderLightSlot(
     options.maxDepth,
     options.width,
     options.height,
+    observation,
   );
   for (const splat of splats) {
     const weighted: [number, number, number, number] = [
@@ -166,6 +177,85 @@ export function renderLightScene(
     film.tallyWave();
   }
   return film;
+}
+
+/** The light microscope's CPU side (design/07 amendment): trace one slot
+ * through `renderLightSlot` (the real per-sample contract) with a
+ * `LightTranscriptBuilder` attached, and return the finished light-family
+ * record. The deposit lands in a scratch film and is discarded. */
+export function transcribeLightSlot(
+  scene: Scene,
+  camera: PinholeCamera,
+  observer: CieObserver,
+  slotX: number,
+  slotY: number,
+  wave: number,
+  options: Pick<LightRenderOptions, 'width' | 'height' | 'maxDepth' | 'seed'>,
+): PathRecord {
+  const builder = new LightTranscriptBuilder();
+  const scratch = new Film(options.width, options.height);
+  renderLightSlot(scene, camera, observer, scratch, slotX, slotY, wave, options, builder);
+  return builder.record;
+}
+
+/** One splat that landed in the target neighborhood, with its bin-boundary
+ * proximity — the bin-fork candidate's distinguishing statistic. */
+export interface SplatHit {
+  readonly slotX: number;
+  readonly slotY: number;
+  readonly wave: number;
+  readonly fromVertex: number;
+  readonly filmX: number;
+  readonly filmY: number;
+  readonly pixelX: number;
+  readonly pixelY: number;
+  /** Distance to the nearest integer pixel boundary — small ⇒ a splat whose
+   * pixel could bin differently across the f32/f64 bridge. */
+  readonly boundaryDist: number;
+}
+
+/** Replay one wave and list the slots whose camera splats land within
+ * `radius` of (targetPx, targetPy), sorted by pixel-boundary proximity
+ * ascending — the front of the list is the bin-fork candidate order
+ * (design/07 amendment decision 4). A targeting aid, not an exploration
+ * system. */
+export function findSplattingSlots(
+  scene: Scene,
+  camera: PinholeCamera,
+  observer: CieObserver,
+  options: Pick<LightRenderOptions, 'width' | 'height' | 'maxDepth' | 'seed'>,
+  targetPx: number,
+  targetPy: number,
+  wave: number,
+  radius = 1,
+): SplatHit[] {
+  const hits: SplatHit[] = [];
+  for (let slotY = 0; slotY < options.height; slotY++) {
+    for (let slotX = 0; slotX < options.width; slotX++) {
+      const record = transcribeLightSlot(scene, camera, observer, slotX, slotY, wave, options);
+      for (const c of record.connections) {
+        if (c.kind !== 'camera' || !c.valid) continue;
+        if (Math.abs(c.pixelX - targetPx) > radius || Math.abs(c.pixelY - targetPy) > radius) {
+          continue;
+        }
+        const fracX = c.filmX - Math.floor(c.filmX);
+        const fracY = c.filmY - Math.floor(c.filmY);
+        hits.push({
+          slotX,
+          slotY,
+          wave,
+          fromVertex: c.fromVertex,
+          filmX: c.filmX,
+          filmY: c.filmY,
+          pixelX: c.pixelX,
+          pixelY: c.pixelY,
+          boundaryDist: Math.min(fracX, 1 - fracX, fracY, 1 - fracY),
+        });
+      }
+    }
+  }
+  hits.sort((a, b) => a.boundaryDist - b.boundaryDist);
+  return hits;
 }
 
 export function renderScene(

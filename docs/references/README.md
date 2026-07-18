@@ -23,3 +23,6 @@ Contents:
   material notes, experiment 006).
 - `light-transport.md` — the measurement equation, importance, and
   bidirectional strategy taxonomy (design/09: the light tracer; later BDPT).
+- `path-data.md` — recording/storing/reusing path data: OpenPGL's
+  record-then-derive architecture and ReSTIR's replay-vs-reconnection
+  storage duality (design/07's path-record vocabulary amendment).

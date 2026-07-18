@@ -35,6 +35,10 @@ struct CameraConnection {
   distance: f32,
   pixel_x: u32,
   pixel_y: u32,
+  // The continuous film coordinates the pixel was floored from — the
+  // binning comparand (design/07 amendment).
+  film_x: f32,
+  film_y: f32,
   // cos θ between the connection and forward, at the pinhole.
   cos_theta: f32,
   // W_e = fl² / (A_film · cos³θ) — the film-average importance, a property
@@ -86,6 +90,8 @@ fn camera_connect(
   result.distance = distance;
   result.pixel_x = u32(film_x); // floor: film_x ≥ 0 here, trunc = floor
   result.pixel_y = u32(film_y);
+  result.film_x = film_x;
+  result.film_y = film_y;
   result.cos_theta = cos_theta;
   result.importance =
     (focal_length * focal_length) / (a_film * cos_theta * cos_theta * cos_theta);

@@ -87,10 +87,11 @@ export interface CompareOptions {
 }
 
 /** Measured parity scales (experiments 004/005): flag thresholds for
- * relative diffs, by field class. */
-const SCALE_POSITION = 1e-5;
-const SCALE_PDF = 1e-6;
-const SCALE_VALUE = 1e-5; // throughput, weights, contributions (accumulated)
+ * relative diffs, by field class. Exported for the light fork protocol
+ * (compare-light-records.ts), which shares these comparands. */
+export const SCALE_POSITION = 1e-5;
+export const SCALE_PDF = 1e-6;
+export const SCALE_VALUE = 1e-5; // throughput, weights, contributions (accumulated)
 // Wavefront emissive-MIS pdf: the record position is the W-B-offset spawn
 // origin (~4e-3 at Cornell scale, design/08), so the distance is long by
 // ~2·offset/distance relative — up to ~2e-4 on short segments. See header.
@@ -106,7 +107,10 @@ function norm(v: Vec3): number {
   return Math.sqrt(v.x * v.x + v.y * v.y + v.z * v.z);
 }
 
-class Reporter {
+/** The field-diff accumulator: relative diffs against measured parity
+ * scales, vectors normalized by magnitude, spectra per lane. Shared by both
+ * fork protocols (camera and light). */
+export class Reporter {
   readonly diffs: FieldDiff[] = [];
   readonly maxRelByField: Record<string, number> = {};
   readonly notes: string[] = [];

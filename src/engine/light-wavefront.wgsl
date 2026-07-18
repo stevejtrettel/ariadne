@@ -86,6 +86,7 @@ fn light_raygen_main(@builtin(global_invocation_id) gid: vec3u) {
   let py = gid.y;
   let slot = py * uni.width + px;
   let sample_index = uni.sample_base;
+  let tracing = trace_active(slot, sample_index);
 
   // One wave = +1 spp everywhere (design/09 decision 3): the slot grid is
   // the pixel grid, so this thread owns film[slot]'s counter.
@@ -94,7 +95,8 @@ fn light_raygen_main(@builtin(global_invocation_id) gid: vec3u) {
 
   let wavelength_u = sample_value(px, py, sample_index, base_axis(SLOT_WAVELENGTH), uni.seed_mix);
   let lambdas = path_wavelengths(wavelength_u);
-  let inv_pdf_sum = 1.0 / wavelength_pdf_sum(wavelength_u);
+  let pdf_sum = wavelength_pdf_sum(wavelength_u);
+  let inv_pdf_sum = 1.0 / pdf_sum;
 
   // Emission position: uniform by area (EmissionPosU/V = FilmX/Y).
   let eu = sample_value(px, py, sample_index, base_axis(SLOT_FILM_X), uni.seed_mix);
@@ -112,18 +114,30 @@ fn light_raygen_main(@builtin(global_invocation_id) gid: vec3u) {
   let le = eval_spectrum4(u32(h1.x), u32(h1.y), lambdas);
 
   // The emission vertex itself connects (the camera sees the emitter):
-  // splat₀ = Le · cosθ_v · V · W_e / (d² · p_A), Le one-sided.
+  // splat₀ = Le · cosθ_v · V · W_e / (d² · p_A), Le one-sided. The splat
+  // expression is unchanged; the extra locals record the connection's branch
+  // for the microscope (design/07 amendment).
   let conn0 = light_camera_connect(emission.point);
+  var conn0_status = LIGHT_CONN_INVALID;
+  var conn0_contribution = vec4f(0.0);
+  var conn0_cos_v = 0.0;
+  var conn0_pixel = 0u;
   if (conn0.valid == 1u) {
-    let cos_v = dot(emission.normal, conn0.to_camera);
-    if (cos_v > 0.0) {
+    conn0_pixel = conn0.pixel_y * uni.width + conn0.pixel_x;
+    conn0_cos_v = dot(emission.normal, conn0.to_camera);
+    if (conn0_cos_v > 0.0) {
       let origin = propagator_offset_origin(emission.point, emission.normal);
-      if (!occluded(origin, uni.camera_position, NO_IGNORE)) {
-        let g = (cos_v * conn0.importance) /
+      if (occluded(origin, uni.camera_position, NO_IGNORE)) {
+        conn0_status = LIGHT_CONN_OCCLUDED;
+      } else {
+        let g = (conn0_cos_v * conn0.importance) /
           (conn0.distance * conn0.distance * emission.pdf_area);
-        let pixel = conn0.pixel_y * uni.width + conn0.pixel_x;
-        film_splat_fixed(pixel, lambdas, le * (g * inv_pdf_sum));
+        film_splat_fixed(conn0_pixel, lambdas, le * (g * inv_pdf_sum));
+        conn0_status = LIGHT_CONN_DEPOSITED;
+        conn0_contribution = le * g; // pre-λ-division, for the record
       }
+    } else {
+      conn0_status = LIGHT_CONN_COS_NEGATIVE;
     }
   }
 
@@ -134,6 +148,17 @@ fn light_raygen_main(@builtin(global_invocation_id) gid: vec3u) {
   let dv = sample_value(px, py, sample_index, base_axis(SLOT_LENS_V), uni.seed_mix);
   let direction = lambertian_sample_direction(emission.normal, du, dv);
   let cos0 = dot(direction, emission.normal);
+  // Record the header + splat₀ before the degenerate early-out, so the
+  // decoded record always has its endpoint (the microscope's decode gate).
+  if (tracing) {
+    light_trace_header(
+      lambdas, pdf_sum, emission.pdf_area, cos0, emission.point, emission.normal, direction,
+    );
+    light_trace_connection(
+      5u, conn0_status, conn0.film_x, conn0.film_y, conn0.distance,
+      conn0_pixel, conn0.cos_theta, conn0.importance, conn0_cos_v, conn0_contribution,
+    );
+  }
   if (cos0 <= 0.0) {
     return;
   }
@@ -163,45 +188,74 @@ fn light_bounce_main(@builtin(global_invocation_id) gid: vec3u) {
     return;
   }
   let rec = queue_load(i);
-  let hit = intersect_scene(rec_position(rec), rec_direction(rec), 0.0);
-  if (hit.t < 0.0) {
-    return; // open sky: the light path leaves the scene
-  }
   let slot = rec_pixel(rec);
   let px = slot % uni.width;
   let py = slot / uni.width;
   let sample_index = rec_sample_index(rec);
   let bounce = rec_bounce(rec);
+  let tracing = trace_active(slot, sample_index);
+  let hit = intersect_scene(rec_position(rec), rec_direction(rec), 0.0);
+  if (hit.t < 0.0) {
+    if (tracing) {
+      light_trace_miss(bounce);
+    }
+    return; // open sky: the light path leaves the scene
+  }
   let throughput = rec_throughput(rec);
   let wo = -rec_direction(rec);
 
   let wavelength_u = sample_value(px, py, sample_index, base_axis(SLOT_WAVELENGTH), uni.seed_mix);
   let lambdas = path_wavelengths(wavelength_u);
   let inv_pdf_sum = 1.0 / wavelength_pdf_sum(wavelength_u);
+  if (tracing) {
+    light_trace_hit(bounce, hit.t, hit.prim, hit.second_triangle, hit.position, hit.normal);
+  }
 
   let header0 = prim_vec(hit.prim, 0u);
   let material_kind = header0.y;
 
   // --- Connect to the camera. Delta vertices cannot connect; Lambertian's
-  // evaluate() requires both cosines positive — the same two checks.
+  // evaluate() requires both cosines positive — the same two checks. The
+  // splat expression is unchanged; the extra locals record the connection's
+  // branch for the microscope (design/07 amendment).
   if (material_kind == MATERIAL_LAMBERTIAN && dot(wo, hit.normal) > 0.0) {
     let conn = light_camera_connect(hit.position);
+    var conn_status = LIGHT_CONN_INVALID;
+    var conn_contribution = vec4f(0.0);
+    var conn_cos_v = 0.0;
+    var conn_pixel = 0u;
     if (conn.valid == 1u) {
-      let cos_v = dot(conn.to_camera, hit.normal);
-      if (cos_v > 0.0) {
+      conn_pixel = conn.pixel_y * uni.width + conn.pixel_x;
+      conn_cos_v = dot(conn.to_camera, hit.normal);
+      if (conn_cos_v > 0.0) {
         let origin = propagator_offset_origin(hit.position, hit.normal);
-        if (!occluded(origin, uni.camera_position, NO_IGNORE)) {
+        if (occluded(origin, uni.camera_position, NO_IGNORE)) {
+          conn_status = LIGHT_CONN_OCCLUDED;
+        } else {
           let f = eval_spectrum4(u32(header0.z), u32(header0.w), lambdas) * (1.0 / PI);
-          let g = (cos_v * conn.importance) / (conn.distance * conn.distance);
-          let pixel = conn.pixel_y * uni.width + conn.pixel_x;
-          film_splat_fixed(pixel, lambdas, throughput * f * (g * inv_pdf_sum));
+          let g = (conn_cos_v * conn.importance) / (conn.distance * conn.distance);
+          film_splat_fixed(conn_pixel, lambdas, throughput * f * (g * inv_pdf_sum));
+          conn_status = LIGHT_CONN_DEPOSITED;
+          conn_contribution = throughput * f * g; // pre-λ-division, for the record
         }
+      } else {
+        conn_status = LIGHT_CONN_COS_NEGATIVE;
       }
+    }
+    if (tracing) {
+      light_trace_connection(
+        light_trace_vertex_base(bounce) + 3u, conn_status,
+        conn.film_x, conn.film_y, conn.distance,
+        conn_pixel, conn.cos_theta, conn.importance, conn_cos_v, conn_contribution,
+      );
     }
   }
 
   // --- Extend by BSDF sampling (mirrors wavefront-shade's branches; light
-  // paths never MIS, so prev-pdf/prev-delta ride the record unused).
+  // paths never MIS, so prev-pdf/prev-delta ride the record unused). At the
+  // depth limit the wave stops before sampling an extension it could never
+  // trace — the CPU samples one anyway (its record's final event is skipped
+  // by the fork protocol, as for the camera path).
   if (bounce + 1u >= uni.max_depth) {
     return;
   }
@@ -209,6 +263,9 @@ fn light_bounce_main(@builtin(global_invocation_id) gid: vec3u) {
   var next_throughput: vec4f;
   if (material_kind == MATERIAL_LAMBERTIAN) {
     if (dot(wo, hit.normal) <= 0.0) {
+      if (tracing) {
+        light_trace_event_absorbed(bounce);
+      }
       return; // back face: the CPU twin's sample() returns null
     }
     let bu = sample_value(px, py, sample_index, bounce_axis(bounce, SLOT_BSDF_U), uni.seed_mix);
@@ -216,22 +273,37 @@ fn light_bounce_main(@builtin(global_invocation_id) gid: vec3u) {
     next_direction = lambertian_sample_direction(hit.normal, bu, bv);
     let cos_theta = dot(next_direction, hit.normal);
     if (cos_theta <= 0.0) {
+      if (tracing) {
+        light_trace_event_absorbed(bounce);
+      }
       return;
     }
     let f = eval_spectrum4(u32(header0.z), u32(header0.w), lambdas) * (1.0 / PI);
     next_throughput = throughput * f * (cos_theta / lambertian_pdf(cos_theta));
+    if (tracing) {
+      light_trace_event_continuous(bounce, next_direction, lambertian_pdf(cos_theta));
+    }
   } else if (material_kind == MATERIAL_MIRROR) {
     if (dot(wo, hit.normal) <= 0.0) {
+      if (tracing) {
+        light_trace_event_absorbed(bounce);
+      }
       return;
     }
     next_throughput = throughput * eval_spectrum4(u32(header0.z), u32(header0.w), lambdas);
     next_direction = reflect_about(wo, hit.normal);
+    if (tracing) {
+      light_trace_event_delta(bounce, next_direction, LIGHT_LOBE_MIRROR, 0.0, 0.0);
+    }
   } else {
     // Dielectric. Light paths ride the radiance-mode 1/η² unchanged: every
     // connectable vertex sits outside the closed sphere, so the factor has
     // telescoped to 1 by connection time (design/09, Boundaries).
     let cos_o = dot(wo, hit.normal);
     if (cos_o == 0.0) {
+      if (tracing) {
+        light_trace_event_absorbed(bounce);
+      }
       return;
     }
     let u_lobe = sample_value(px, py, sample_index, bounce_axis(bounce, SLOT_BSDF_LOBE), uni.seed_mix);
@@ -247,10 +319,19 @@ fn light_bounce_main(@builtin(global_invocation_id) gid: vec3u) {
     if (u_lobe < f_r) {
       next_throughput = throughput * tint;
       next_direction = reflect_about(wo, n);
+      if (tracing) {
+        light_trace_event_delta(bounce, next_direction, LIGHT_LOBE_REFLECT, u_lobe, f_r);
+      }
     } else {
       next_throughput = throughput * tint * (1.0 / (eta_rel * eta_rel));
       next_direction = refract_direction(wo, n, cos_i, eta_rel);
+      if (tracing) {
+        light_trace_event_delta(bounce, next_direction, LIGHT_LOBE_TRANSMIT, u_lobe, f_r);
+      }
     }
+  }
+  if (tracing) {
+    light_trace_throughput(bounce, next_throughput);
   }
 
   // --- Russian roulette: same start bounce, same clamp, same axis.
@@ -258,7 +339,13 @@ fn light_bounce_main(@builtin(global_invocation_id) gid: vec3u) {
     let q = clamp(max_lane(next_throughput), 0.05, 0.95);
     let u = sample_value(px, py, sample_index, bounce_axis(bounce, SLOT_ROULETTE), uni.seed_mix);
     if (u >= q) {
+      if (tracing) {
+        light_trace_roulette(bounce, q, u, false);
+      }
       return;
+    }
+    if (tracing) {
+      light_trace_roulette(bounce, q, u, true);
     }
     next_throughput *= 1.0 / q;
   }

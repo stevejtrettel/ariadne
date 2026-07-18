@@ -44,6 +44,11 @@ export interface BsdfEvaluation {
 }
 
 export interface Material {
+  /** The delta mark at type level (design/07 amendment): true when every
+   * lobe is delta, i.e. the material cannot be connected to (evaluate is
+   * categorically null). Lets connection strategies gate before computing
+   * a connection, mirroring the GPU's material-kind check. */
+  readonly delta: boolean;
   /** Sample an outgoing direction. wo points away from the surface; materials
    * decide their own sidedness (the dielectric accepts arrivals from either
    * side). `uLobe` is the lobe-selection sample (the `BsdfLobe` axis of
@@ -69,6 +74,7 @@ export interface Material {
 
 /** Lambertian: f = ρ/π, cosine-weighted sampling, pdf = cosθ/π. */
 export class Lambertian implements Material {
+  readonly delta = false;
   constructor(readonly albedo: Spectrum) {}
 
   sample(
@@ -116,6 +122,7 @@ export class Lambertian implements Material {
 
 /** Perfect specular mirror: a delta event, marked categorically. */
 export class Mirror implements Material {
+  readonly delta = true;
   constructor(readonly reflectance: Spectrum) {}
 
   sample(
@@ -174,6 +181,7 @@ export function refractDirection(wo: Vec3, n: Vec3, cosThetaI: number, etaRel: n
  * stays wavelength-shared and design/04's collapse seam never fires.
  */
 export class Dielectric implements Material {
+  readonly delta = true;
   constructor(
     /** η inside / η outside (e.g. 1.5 for glass in air). */
     readonly eta: number,

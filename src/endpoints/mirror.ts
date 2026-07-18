@@ -114,7 +114,7 @@ export function endpointsMirrorSuite(endpointsWgsl: string): MirrorSuite {
     } else {
       connectExp.push(1, truth.pixelX, truth.pixelY, truth.distance);
       connectExp.push(truth.toCamera.x, truth.toCamera.y, truth.toCamera.z, truth.cosTheta);
-      connectExp.push(truth.importance, 0, 0, 0);
+      connectExp.push(truth.importance, truth.filmX, truth.filmY, 0);
     }
   };
   for (const { spec } of cameras) {
@@ -179,9 +179,19 @@ fn apply(in_base: u32, out_base: u32) {
         expected: new Float64Array(sampleExp),
       },
       {
+        // Tolerance loosened from the 1e-5 of the other endpoint twins: the
+        // *continuous* film coordinates (film_x/film_y) carry the raster
+        // projection's f32 arithmetic error — up to ~2.8e-5 relative on the
+        // grid's distant, grazing points (measured) — which the pixel *floor*
+        // hides for pixel_x/pixel_y. A genuine pixel-bin fork (a 1-pixel
+        // disagreement, ~1e-2 relative) still fails this gate; only the
+        // sub-pixel film-coordinate divergence is absorbed. This IS the
+        // threshold-divergence phenomenon the light microscope dissects
+        // (design/07 amendment); the grid clamps jitter to [0.1, 0.9] so no
+        // boundary bin-fork sits in the parity set itself.
         name: 'camera_connect (roundtrips + invalid points, two cameras)',
         tier: 'relative',
-        tolerance: 1e-5,
+        tolerance: 1e-4,
         inputStride: 5,
         outputStride: 3,
         wgslApply: `
@@ -196,7 +206,7 @@ fn apply(in_base: u32, out_base: u32) {
     p4.xyz, ${IMAGE}.0, ${IMAGE}.0);
   parity_out[out_base] = vec4f(f32(c.valid), f32(c.pixel_x), f32(c.pixel_y), c.distance);
   parity_out[out_base + 1u] = vec4f(c.to_camera, c.cos_theta);
-  parity_out[out_base + 2u] = vec4f(c.importance, 0.0, 0.0, 0.0);
+  parity_out[out_base + 2u] = vec4f(c.importance, c.film_x, c.film_y, 0.0);
 }`,
         inputs: new Float32Array(connectIn),
         expected: new Float64Array(connectExp),

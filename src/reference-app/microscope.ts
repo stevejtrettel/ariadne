@@ -8,15 +8,23 @@
 
 import { PinholeCamera, type PinholeCameraSpec } from '../endpoints';
 import type { DeviceContext } from '../engine/device';
+import { LightWavefrontRenderer } from '../engine/light-wavefront';
 import { R0Renderer } from '../engine/r0';
 import { WavefrontRenderer } from '../engine/wavefront';
 import { packScene } from '../engine/scene-pack';
 import {
+  compareLightRecords,
   compareTranscripts,
+  findSplattingSlots,
+  transcribeLightSlot,
   transcribeSample,
+  type ConnectionAnomaly,
   type ForkReport,
+  type LightForkReport,
+  type PathRecord,
   type PathTranscript,
   type Scene,
+  type SplatHit,
 } from '../reference';
 import type { CieObserver } from '../spectral';
 
@@ -118,6 +126,97 @@ export class Microscope {
       if (result.report.fork) forked.push(result);
     }
     return { px, py, engine: this.engine, rows, forked };
+  }
+}
+
+// --- The light microscope (design/07 amendment): the second occupant. ---
+
+export interface LightInspection {
+  readonly slotX: number;
+  readonly slotY: number;
+  readonly wave: number;
+  readonly cpu: PathRecord;
+  readonly gpu: PathRecord;
+  readonly report: LightForkReport;
+}
+
+/** The light path microscope: transcribe one slot on both sides (CPU
+ * transcribeLightSlot, GPU traceSlot) and run the light fork protocol. Access
+ * is slot-targeted; `find` is the bin-fork targeting aid (design/07
+ * amendment decision 4). Owns a dedicated renderer so traced waves never
+ * touch a live film. */
+export class LightMicroscope {
+  private readonly camera: PinholeCamera;
+  private readonly gpu: LightWavefrontRenderer;
+
+  constructor(
+    private readonly ctx: DeviceContext,
+    private readonly scene: Scene,
+    cameraSpec: PinholeCameraSpec,
+    private readonly observer: CieObserver,
+    private readonly options: MicroscopeOptions,
+  ) {
+    this.camera = new PinholeCamera(cameraSpec);
+    this.gpu = LightWavefrontRenderer.create(ctx, packScene(scene, observer), cameraSpec, options);
+  }
+
+  async inspectSlot(slotX: number, slotY: number, wave: number): Promise<LightInspection> {
+    const cpu = transcribeLightSlot(
+      this.scene,
+      this.camera,
+      this.observer,
+      slotX,
+      slotY,
+      wave,
+      this.options,
+    );
+    const gpu = await this.gpu.traceSlot(slotX, slotY, wave);
+    const report = compareLightRecords(cpu, gpu, { maxDepth: this.options.maxDepth });
+    return { slotX, slotY, wave, cpu, gpu, report };
+  }
+
+  /** Replay a wave and list the slots splatting near a target pixel, sorted
+   * by pixel-boundary proximity — the bin-fork candidate order. */
+  find(targetPx: number, targetPy: number, wave: number, radius = 1): SplatHit[] {
+    return findSplattingSlots(
+      this.scene,
+      this.camera,
+      this.observer,
+      this.options,
+      targetPx,
+      targetPy,
+      wave,
+      radius,
+    );
+  }
+
+  /** Dissect a target pixel (design/07 amendment acceptance): gather the
+   * boundary-tightest splat candidates across `waves`, GPU-trace each, and
+   * return every connection anomaly found — the pipeline that turns a
+   * pixel-level twin disagreement into an *observed* bin fork. */
+  async dissectPixel(
+    targetPx: number,
+    targetPy: number,
+    waves: number,
+    radius: number,
+    topK: number,
+  ): Promise<{
+    scanned: number;
+    tightest: SplatHit[];
+    anomalies: { hit: SplatHit; anomaly: ConnectionAnomaly }[];
+  }> {
+    const all: SplatHit[] = [];
+    for (let w = 0; w < waves; w++) all.push(...this.find(targetPx, targetPy, w, radius));
+    all.sort((a, b) => a.boundaryDist - b.boundaryDist);
+    const top = all.slice(0, topK);
+    const anomalies: { hit: SplatHit; anomaly: ConnectionAnomaly }[] = [];
+    for (const h of top) {
+      const inspection = await this.inspectSlot(h.slotX, h.slotY, h.wave);
+      for (const a of inspection.report.connectionAnomalies) {
+        anomalies.push({ hit: h, anomaly: a });
+      }
+    }
+    return { scanned: all.length, tightest: all.slice(0, 8), anomalies };
   }
 }
 
