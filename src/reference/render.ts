@@ -15,6 +15,7 @@ import {
 import { PinholeCamera } from '../endpoints/camera';
 import { Film } from './film';
 import { tracePath } from './integrator';
+import { traceLightPath } from './light-tracer';
 import { TranscriptBuilder } from './transcript';
 import type { PathObserver, PathTranscript } from './transcript';
 import type { PinholeCameraSpec } from '../endpoints/camera';
@@ -91,6 +92,80 @@ export function transcribeSample(
   const scratch = new Film(options.width, options.height);
   renderSample(scene, camera, observer, scratch, px, py, sampleIndex, options, builder);
   return builder.transcript;
+}
+
+export interface LightRenderOptions {
+  readonly width: number;
+  readonly height: number;
+  /** Waves of light paths: one path per slot per wave, W·H per wave; each
+   * completed wave is +1 spp everywhere (design/09, decisions 2–3). */
+  readonly waves: number;
+  readonly maxDepth: number;
+  readonly seed: number;
+}
+
+/** Trace the light path of one slot of one wave and deposit its splats —
+ * the light tracer's per-sample contract, mirroring `renderSample`. The
+ * SampleKey is unchanged; (pixelX, pixelY) is reinterpreted as a slot index
+ * over the same W×H grid (design/09, decision 2), so replay and seeds carry
+ * over verbatim. */
+export function renderLightSlot(
+  scene: Scene,
+  camera: PinholeCamera,
+  observer: CieObserver,
+  film: Film,
+  slotX: number,
+  slotY: number,
+  wave: number,
+  options: Pick<LightRenderOptions, 'width' | 'height' | 'maxDepth' | 'seed'>,
+): void {
+  const key = {
+    pixelX: slotX,
+    pixelY: slotY,
+    sampleIndex: wave,
+    seed: options.seed,
+  };
+  const stream = new SampleStream(new HashProvider(key));
+  const wavelengthU = stream.wavelength();
+  const lambdas = pathWavelengths(wavelengthU);
+  const pdfSum = wavelengthPdfSum(uniformDistribution, wavelengthU);
+  const splats = traceLightPath(
+    scene,
+    camera,
+    stream,
+    lambdas,
+    options.maxDepth,
+    options.width,
+    options.height,
+  );
+  for (const splat of splats) {
+    const weighted: [number, number, number, number] = [
+      splat.value[0] / pdfSum,
+      splat.value[1] / pdfSum,
+      splat.value[2] / pdfSum,
+      splat.value[3] / pdfSum,
+    ];
+    film.deposit(splat.pixelX, splat.pixelY, xyzContribution(observer, lambdas, weighted));
+  }
+}
+
+export function renderLightScene(
+  scene: Scene,
+  cameraSpec: PinholeCameraSpec,
+  observer: CieObserver,
+  options: LightRenderOptions,
+): Film {
+  const camera = new PinholeCamera(cameraSpec);
+  const film = new Film(options.width, options.height);
+  for (let wave = 0; wave < options.waves; wave++) {
+    for (let slotY = 0; slotY < options.height; slotY++) {
+      for (let slotX = 0; slotX < options.width; slotX++) {
+        renderLightSlot(scene, camera, observer, film, slotX, slotY, wave, options);
+      }
+    }
+    film.tallyWave();
+  }
+  return film;
 }
 
 export function renderScene(

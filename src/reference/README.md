@@ -16,8 +16,22 @@ presumption that the engine is wrong?_
 
 ## What it implements
 
-Unidirectional spectral path tracing with next event estimation and MIS
-(power heuristic, β = 2), over the milestone-1 scene configurations:
+Two occupants of path construction (design/09), over the milestone-1 scene
+configurations:
+
+- **`integrator.ts`** — unidirectional spectral path tracing with next event
+  estimation and MIS (power heuristic, β = 2).
+- **`light-tracer.ts`** — the pure t = 1 light tracer: light subpaths, every
+  vertex connected to the camera through `PinholeCamera.connect` (the
+  film-point inverse map + importance), no NEE, no MIS. Splats are uncounted
+  `Film.deposit`s; each wave of W·H paths tallies +1 spp everywhere. Gated by
+  the cornell-blocks equality check against the integrator (two estimators of
+  one integral — measured ratio 1.0008 at 24²×128; tests/reference/
+  light-tracer.test.ts): delta vertices cannot connect, so the mirror sphere
+  and the view through the glass are expected-black, PT's caustic weakness
+  mirrored.
+
+The scene configurations:
 
 - **Spectral Cornell box** (`buildCornellBox`): the measured data from
   `data/cornell-box/` — spectral wall reflectances, the measured light SPD

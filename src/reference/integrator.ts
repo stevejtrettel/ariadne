@@ -36,9 +36,11 @@ const propagator = euclidean;
 
 /** Russian roulette starts after this many bounces (a variance/cost choice,
  * not an invariant; Laine et al. start at 8, pbrt varies — 3 suits the small
- * bright box). Continuation probability is throughput-derived, clamped. */
-const ROULETTE_START = 3;
-const ROULETTE_CLAMP: readonly [number, number] = [0.05, 0.95];
+ * bright box). Continuation probability is throughput-derived, clamped.
+ * Exported: the light tracer runs the same roulette from the same start
+ * bounce (design/09). */
+export const ROULETTE_START = 3;
+export const ROULETTE_CLAMP: readonly [number, number] = [0.05, 0.95];
 
 /** MIS: the power heuristic with β = 2 (Veach 1997; the pbrt/Laine default). */
 function powerHeuristic(pdfA: number, pdfB: number): number {
@@ -52,8 +54,9 @@ interface SceneHit extends GeometryHit {
 /** Shadow-ray far margin, relative (design/08): occluders count only below
  * distance·(1 − SHADOW_MARGIN). Sandwiched between ulp-scale occluder-t
  * error (~28× below at scene scale) and the thinnest real gap, the 0.05
- * light drop (~12× above). WGSL twin in scene-common.wgsl. */
-const SHADOW_MARGIN = 1e-5;
+ * light drop (~12× above). WGSL twin in scene-common.wgsl. Exported: the
+ * light tracer's camera-visibility rays use the same discipline. */
+export const SHADOW_MARGIN = 1e-5;
 
 /** t_min is 0 everywhere (design/08): self-escape is owned entirely by the
  * propagator's origin offset, not by a walk-side margin. */

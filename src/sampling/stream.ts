@@ -3,7 +3,7 @@
 // addressing scheme) and reads them from a provider. Call sites never do axis
 // arithmetic, so the addressing can only be right or wrong in one place.
 
-import { BaseSlot, BounceSlot, baseAxis, bounceAxis } from './dimensions';
+import { BaseSlot, BounceSlot, EndpointSlot, baseAxis, bounceAxis } from './dimensions';
 import type { SampleProvider } from './provider';
 
 export class SampleStream {
@@ -31,6 +31,23 @@ export class SampleStream {
 
   time(): number {
     return this.provider.value(baseAxis(BaseSlot.Time));
+  }
+
+  // The endpoint-block reading for light paths (design/09, decision 1): the
+  // same axes film() and lens() read, under their emission aliases.
+
+  emissionPosition(): [number, number] {
+    return [
+      this.provider.value(baseAxis(EndpointSlot.EmissionPosU)),
+      this.provider.value(baseAxis(EndpointSlot.EmissionPosV)),
+    ];
+  }
+
+  emissionDirection(): [number, number] {
+    return [
+      this.provider.value(baseAxis(EndpointSlot.EmissionDirU)),
+      this.provider.value(baseAxis(EndpointSlot.EmissionDirV)),
+    ];
   }
 
   // Per-bounce decisions (bounces numbered from 0).

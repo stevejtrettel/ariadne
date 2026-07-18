@@ -19,3 +19,7 @@ Contents:
 - `webgpu-platform.md` — sources behind the probe methodology (design/02).
 - `wavefront.md` — sources on wavefront kernel/queue architecture (design/02, design/03).
 - `spectral.md` — sources behind hero-wavelength spectral transport (design/04).
+- `materials.md` — sources behind the BSDF census (the dielectric; design/05's
+  material notes, experiment 006).
+- `light-transport.md` — the measurement equation, importance, and
+  bidirectional strategy taxonomy (design/09: the light tracer; later BDPT).

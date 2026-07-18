@@ -24,6 +24,20 @@ export enum BaseSlot {
 }
 
 /**
+ * The endpoint-block reading of the base slots (design/09, decision 1): a
+ * path's first axes sample its _originating endpoint_. Camera paths read them
+ * as film jitter + lens; light paths read the same axes as emission position
+ * and emission direction. Aliases, not new slots — nothing renumbers, and a
+ * light path's Wavelength axis is the same axis 2 a camera path reads.
+ */
+export const EndpointSlot = {
+  EmissionPosU: BaseSlot.FilmX,
+  EmissionPosV: BaseSlot.FilmY,
+  EmissionDirU: BaseSlot.LensU,
+  EmissionDirV: BaseSlot.LensV,
+} as const;
+
+/**
  * Per-bounce decisions. Slots 0–7 are surface-vertex decisions; slots 8–13 are
  * reserved for media (per-segment) decisions so the addressing already has room
  * for them; 14–15 are free headroom.

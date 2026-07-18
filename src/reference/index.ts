@@ -5,8 +5,16 @@
 
 export { Film } from './film';
 export { tracePath, intersectScene } from './integrator';
-export { renderScene, renderSample, transcribeSample } from './render';
-export type { RenderOptions } from './render';
+export { traceLightPath } from './light-tracer';
+export type { LightSplat } from './light-tracer';
+export {
+  renderScene,
+  renderSample,
+  transcribeSample,
+  renderLightScene,
+  renderLightSlot,
+} from './render';
+export type { RenderOptions, LightRenderOptions } from './render';
 export { buildCornellBox, buildBallOnPlane } from './scene';
 export type { Scene, Primitive, CornellData } from './scene';
 export { TranscriptBuilder } from './transcript';

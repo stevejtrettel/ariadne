@@ -36,7 +36,11 @@ axis = BASE_SIZE + bounce·BOUNCE_STRIDE + slot   (per-bounce decisions)
 ```
 
 Slots are named (`BaseSlot`, `BounceSlot`); `BOUNCE_STRIDE = 16` leaves headroom so
-adding a decision never renumbers existing axes. History-independence is the point:
+adding a decision never renumbers existing axes. The base block is the **endpoint
+block** (design/09): its axes sample a path's _originating endpoint_, so light paths
+read the film/lens axes under emission aliases (`EndpointSlot`:
+`EmissionPosU = FilmX`, …; `SampleStream.emissionPosition()` /
+`.emissionDirection()`) — a second reading of the same axes, nothing renumbered. History-independence is the point:
 a path that hit glass and a path that hit diffuse read their bounce-3 roulette from
 the _same axis_, which is what keeps replay addressable, low-discrepancy backends
 stratified, and Metropolis mutations meaningful. (Prior art: pbrt-v4's wavefront GPU

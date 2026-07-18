@@ -42,6 +42,14 @@ Contents:
   f32-specified Wächter–Binder origin offset, t_min → 0, relative shadow
   margin. Accepted by experiment 008: both 007 anomalies closed, the
   same-seed bridge tightened ~150×.
+- `09-light-tracer.md` — **Accepted** (2026-07-18, revised in planning
+  review: the A_film estimator normalization, the transport-mode dormancy
+  note): the light tracer as the second occupant of path construction,
+  sequenced deliberately before the architecture document. The derived
+  splat formula for our camera cross-checked against Mitsuba's
+  perspective sensor, the endpoint-block axis reinterpretation, slot-grid
+  path identity, the film-splat probe (P7) commission with its registered
+  decision rule, and the named BDPT deferral.
 - `06-cpu-gpu-twin.md` — the permanent CPU/GPU twinning: the role taxonomy of
   `src/` (domain modules / reference / engine / probes, defined by admission
   tests), the precision policy (f64 oracle, f32-specified decision inputs), the
