@@ -360,6 +360,34 @@ export interface Material {
 }
 ```
 
+**Amended 2026-07-20 (owner adjudication, rewrite walkthrough): the
+contract is specified as the Lebesgue decomposition of the per-event
+scattering measure, trichotomy-complete.** The material exposes the
+three parts of its measure on outgoing directions: `atoms(wo, λ)` —
+the purely-atomic singular part, enumerable and finite (mirror: one;
+dielectric: two, Fresnel-weighted); `curves(wo, λ)` — finitely many
+smooth curves with arclength densities (the ideal-fiber cone is the
+named first occupant; empty for every present material); and
+`density(wo, wi, λ, mode)` — the Radon–Nikodym derivative of the
+absolutely continuous part, null ⇔ that part is the zero measure.
+`sample` draws from the full measure and marks its component — the
+**letter** from which the path's stratum-signature **word** is
+spelled (per-event decompositions, composed through the walk's flow
+pushforward, generate the stratification of path space; the letters
+are {smooth, curve, atom} with {2, 1, 0} free dimensions).
+**Carrier hypothesis, stated**: the singular part is carried by
+finitely many atoms plus finitely many smooth curves — fractal
+supports excluded as unphysical. Two derivations replace conventions:
+the material-level delta flag becomes the computed fact
+"density ≡ null," and sampling for purely-singular materials is
+derived (draw a component by its weights). Owner's expectation on
+record: almost every real material carries only smooth + atoms; the
+curve part is implemented because the mathematics is being
+implemented. The GPU boundary stands: WGSL twins compile the same
+mathematics as branches and never see an enumerable interface
+(bounded-state rule). Curve-technique machinery is ledger-pinned
+(§15, "at the first curve-supported occupant").
+
 **TransportMode is implemented, not dormant**: the light tracer *is*
 the second transport mode, running today, correct only by a scene
 accident (the η² telescoping outside the closed glass sphere). The
@@ -642,6 +670,21 @@ one thing):
   the hand-written Euclidean occupant (series evaluation near K = 0),
   and the crippled-connect falsification experiment (00 §9, P2) as an
   estimator-layer acceptance criterion.
+
+**At the first curve-supported occupant** (an ideal-fiber material or
+an idealized line emitter; owner-adjudicated 2026-07-20):
+
+- **Curve membership** for foreign-density evaluation by deterministic
+  re-solve (the germ-membership pattern reused — nothing lies exactly
+  on the curve in f32).
+- **The curve-connection technique species**: sampling a point on a
+  target cannot hit a curve-supported event (probability zero, as with
+  atoms); the correct strategy samples *along the curve* and
+  intersects the swept set with the target, with its density in
+  arclength measure.
+- The measure union gains its 1-dimensional species; canonical path
+  measures gain arclength factors at curve letters; MIS stratum
+  matching runs over the three-letter alphabet.
 
 **At meshes** (owner-adjudicated 2026-07-20, rewrite walkthrough):
 
