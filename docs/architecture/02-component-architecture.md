@@ -242,6 +242,29 @@ measure has a runtime exponent no phantom type can carry. Claims about
 path-level densities are made per-vertex and folded by the estimator
 layer; full-path measure typing is a ledger question for BDPT.
 
+**Amended 2026-07-20 (owner adjudication, rewrite walkthrough): the
+module grows from density algebra to measure vocabulary — the
+`DecomposedMeasure` object.** One generic object, instantiated
+everywhere a random decision is drawn: a measure on a space X with
+reference measure m, presented as finitely many **atoms** + finitely
+many **curves** with arclength densities + an **absolutely
+continuous** part via its density against m (carrier hypothesis:
+nothing wilder — fractal supports excluded); `sample` draws from the
+whole and marks its component (the letter of the stratum word);
+evaluation is per-component. The instance census that earns it:
+material scattering (X = directions, m = solid angle), emitter/sensor
+position (m = area | length | discrete — the letter IS the measure
+kind), emitter/sensor direction, wavelength selection (m = nm — the
+stage-1 `SpectralDistribution` is the AC-only instance), light
+selection (pure atoms), and later medium free-flight — where the
+survive-to-the-surface probability is an honest **atom at t_surface**
+mixed with the AC collision density, dissolving a classic special
+case. The verify tier gains one **generic referee harness** over any
+instance. **Stated limit (the doc-01 lesson): this object unifies
+description and testing; it composes no certificates** — estimator
+correctness remains a per-estimator proof obligation. Lands in code
+at the top of stage 2 with its first instances.
+
 ## 4. `propagator/` — the defining seam
 
 ```ts
@@ -418,6 +441,41 @@ POC's two inlined copies; `Sensor.sampleRay/connect` with per-germ
 Delta-ness stays categorical on endpoints exactly as on materials.
 Multi-emitter selection: `LightSelect` axis reserved, machinery waits
 for the second light.
+
+**Amended 2026-07-20 (owner adjudications, rewrite walkthrough):**
+
+- **The decomposition contract instantiates twice per endpoint** —
+  position and direction are each a `DecomposedMeasure` (§3): point
+  light = position atom, idealized line/tube light = curve, area
+  light = smooth; laser = direction atom. Endpoint letters are the
+  first and last letters of the path's stratum word; the §7 density
+  seam's position brands range over the letter's measure kind.
+- **The universal emitter face is the direction-view at p**: every
+  emitter presents its decomposed measure on the directions at a
+  receiving point — *derived* for position-carried emitters (surface
+  emission pushed through connect; the spreading Jacobian is the
+  measure conversion), *native* for environment lights, which have no
+  positional carrier at all. Solid angle at p is the common measure
+  where NEE compares emitters. Per-space beneath it: the sky's
+  carrier chart and the **parallax law** (Euclidean: invariant "at
+  infinity"; H³: the ideal boundary; S³: no infinity exists — a
+  native directional emitter must state how its view varies with p).
+  BDPT's light-subpath *start* from a natively-directional emitter is
+  the known awkward corner — ledgered (§15), not solved (pbrt's
+  virtual disk is a Euclidean hack, not the general form).
+- **The emitter capability ladder** (the propagator ladder's §7
+  sibling; each rung unbiased, higher rungs cost variance off):
+  1. *evaluable* — L_e at a hit; only the emissive-hit strategy
+     covers it (an emissive SDF natively); NEE **honestly abstains**
+     (zero, quarantine clause — variance, never bias);
+  2. *position-sampleable* — NEE lights up (meshes: by-area);
+  3. *direction-view-sampleable* — solid-angle NEE at p.
+  Proxy sampling with unevaluable true density is the labeled
+  **estimated-density** fallback (unbiased contribution weights —
+  the ReSTIR/SMS certificate species), never the default. The honest
+  exception stands as in doc 00 §7: a stratum reachable only through
+  an abstaining strategy is named bias, reported by the coverage
+  clause.
 
 ## 8. `path-record.ts` — shared types, not a module
 
@@ -625,6 +683,10 @@ one thing):
   edge** (one estimator writes the same film owned and contended, with
   different normalizations).
 - Endpoints gain their density members (§7's blockquote).
+- **Light-subpath starts from natively-directional emitters** (env
+  lights): the positional-carrier-free start needs a per-space form;
+  pbrt's scene-radius virtual disk is the Euclidean instance, not the
+  general answer (§7 amendment).
 - **Sampling**: the subpath-region axis extension
   (`axis = subpath·REGION + block`, camera = 0, light = 1; current axes
   unchanged as the degenerate case). `PathIdentity` becomes a union —
