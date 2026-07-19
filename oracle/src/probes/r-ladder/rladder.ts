@@ -5,11 +5,11 @@
 // arithmetic-scale, not MC-scale). Then timing: ms per 1-spp wave, median of
 // repeated waves after warmup, across the depth sweep and both layouts.
 
-import cameraJson from '../../../data/cornell-box/camera.json?raw';
-import geometryJson from '../../../data/cornell-box/geometry.json?raw';
-import lightEmissionCsv from '../../../data/cornell-box/light-emission.csv?raw';
-import reflectanceCsv from '../../../data/cornell-box/reflectance.csv?raw';
-import cieCsv from '../../../data/cie/CIE_xyz_1931_2deg.csv?raw';
+import cameraJson from '../../../../data/cornell-box/camera.json?raw';
+import geometryJson from '../../../../data/cornell-box/geometry.json?raw';
+import lightEmissionCsv from '../../../../data/cornell-box/light-emission.csv?raw';
+import reflectanceCsv from '../../../../data/cornell-box/reflectance.csv?raw';
+import cieCsv from '../../../../data/cie/CIE_xyz_1931_2deg.csv?raw';
 
 import type { DeviceContext } from '../../engine/device';
 import { R0Renderer } from '../../engine/r0';

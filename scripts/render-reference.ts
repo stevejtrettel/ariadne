@@ -3,8 +3,8 @@
 // Output: out/cornell.ppm, out/cornell-blocks.ppm, out/ball.ppm
 
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { buildBallOnPlane, buildCornellBox, renderScene } from '../src/reference';
-import { parseCieCsv } from '../src/spectral';
+import { buildBallOnPlane, buildCornellBox, renderScene } from '../oracle/src/reference';
+import { parseCieCsv } from '../oracle/src/spectral';
 
 const size = Number(process.argv[2] ?? 256);
 const spp = Number(process.argv[3] ?? 32);

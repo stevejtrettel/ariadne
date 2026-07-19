@@ -13,11 +13,11 @@
 // protocol applied, JSON between MICROSCOPE_JSON_BEGIN/END sentinels.
 // Interactively: click a pixel on either canvas, or "Worst pixel".
 
-import cameraJson from '../../data/cornell-box/camera.json?raw';
-import geometryJson from '../../data/cornell-box/geometry.json?raw';
-import lightEmissionCsv from '../../data/cornell-box/light-emission.csv?raw';
-import reflectanceCsv from '../../data/cornell-box/reflectance.csv?raw';
-import cieCsv from '../../data/cie/CIE_xyz_1931_2deg.csv?raw';
+import cameraJson from '../../../data/cornell-box/camera.json?raw';
+import geometryJson from '../../../data/cornell-box/geometry.json?raw';
+import lightEmissionCsv from '../../../data/cornell-box/light-emission.csv?raw';
+import reflectanceCsv from '../../../data/cornell-box/reflectance.csv?raw';
+import cieCsv from '../../../data/cie/CIE_xyz_1931_2deg.csv?raw';
 
 import { PinholeCamera, type PinholeCameraSpec } from '../endpoints';
 import { acquireDevice, type DeviceContext } from '../engine/device';

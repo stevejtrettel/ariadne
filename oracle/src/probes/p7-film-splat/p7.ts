@@ -20,11 +20,11 @@
 
 import kernelWgsl from './p7.wgsl?raw';
 import subgroupWgsl from './p7-subgroup.wgsl?raw';
-import geometryJson from '../../../data/cornell-box/geometry.json?raw';
-import reflectanceCsv from '../../../data/cornell-box/reflectance.csv?raw';
-import lightEmissionCsv from '../../../data/cornell-box/light-emission.csv?raw';
-import cameraJson from '../../../data/cornell-box/camera.json?raw';
-import cieCsv from '../../../data/cie/CIE_xyz_1931_2deg.csv?raw';
+import geometryJson from '../../../../data/cornell-box/geometry.json?raw';
+import reflectanceCsv from '../../../../data/cornell-box/reflectance.csv?raw';
+import lightEmissionCsv from '../../../../data/cornell-box/light-emission.csv?raw';
+import cameraJson from '../../../../data/cornell-box/camera.json?raw';
+import cieCsv from '../../../../data/cie/CIE_xyz_1931_2deg.csv?raw';
 import { PinholeCamera } from '../../endpoints';
 import { buildCornellBox, traceLightPath } from '../../reference';
 import { HashProvider, SampleStream, pcg4d } from '../../sampling';
