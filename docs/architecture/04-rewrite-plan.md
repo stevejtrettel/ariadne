@@ -73,7 +73,10 @@ src/
                  reserved, not created until its trigger
   materials/     chart-local scattering, TransportMode live (doc 02 §6)
   endpoints/     symmetric Emitter/Sensor (doc 02 §7)
-  scene/         the world description — the specimen (doc 03)
+  scene/         the world description: (T, E), the determinant of
+                 the light field (doc 03)
+  measurement/   the scene's sibling: sensor + film binding — the
+                 W_j side of the pairing I_j = ⟨W_j, L⟩ (doc 03 §1)
   path-record/   the observation vocabulary: records, identity,
                  transcript types (doc 02 §8, re-homed — see §3.2)
   estimator/     walk, mis, contribution, pt, lt (doc 02 §9);
@@ -97,8 +100,14 @@ twins under the parity harness.
 
 ### 3. The three structural decisions this tree takes
 
-**3.1 The scene is first-class** — `scene/` above the domain modules,
-below everything that consumes the specimen. Argued in doc 03.
+**3.1 The scene is first-class, and the measurement is its separate
+sibling** — `scene/` is (T, E), exactly the data that determines the
+equilibrium light field; `measurement/` is the sensor + film binding
+paired against it by the driver. Argued in doc 03; the
+sensors-in-scene position of its first draft was reversed on the
+owner's review (2026-07-20): the light field and the measurement are
+both first-rate concepts, and they are separate. Neither module
+imports the other.
 
 **3.2 The observation vocabulary lives above both executions.** All
 six of the POC's DAG violations were one disease: record, identity,
@@ -206,9 +215,10 @@ stage is done when its gate and all prior gates are green.
   atypical-path witness test per doc 02 §6), `endpoints/`, `scene/`
   (the four scenes rebuilt from `data/`). Gate: unit + χ² suites;
   per-function parity vs oracle math where twinned.
-- **Stage 3 — reference first light.** `path-record/`, `estimator/`
-  (walk, mis, contribution, pt), `reference/` driver + film,
-  transcript observers. **Gate: same-seed per-path transcript
+- **Stage 3 — reference first light.** `measurement/` (sensor + film
+  binding, doc 03 §1), `path-record/`, `estimator/` (walk, mis,
+  contribution, pt), `reference/` driver + film, transcript
+  observers. **Gate: same-seed per-path transcript
   agreement with the oracle CPU tracer on all four scenes, plus image
   agreement.**
 - **Stage 4 — reference light tracer.** `lt.ts`, splat math, A_film

@@ -12,6 +12,14 @@ it. This document gives the scene its home as a design decision, not an
 inheritance. Companion: `04-rewrite-plan.md` places the module in the
 eventual tree.
 
+**Amended 2026-07-20 after the owner's review of the first draft:**
+the sensors-in-scene position was argued down and reversed. The scene
+is (T, E) — the determinant of the light field; the sensor lives in
+the **measurement**, the scene's separate sibling (§1). The owner's
+adjudication, verbatim: "The light field is a first rate concept, as
+is the measurement. But they are separate." Revised on purpose, per
+house rule.
+
 **Scope rule, from the owner's words:** the scene's *representation and
 placement* are in scope. Authoring *machinery* — parsers, file formats,
 scene compilers, editors — is out of scope "for a long long time."
@@ -21,40 +29,62 @@ Nothing here forecloses it; nothing here builds it.
 
 ## 1. What a scene is, mathematically
 
-The measurement is I_j = ∫ f_j dμ over path space. Everything in that
-integral that is *about the world* — as opposed to about how we sample
-it, or about which space light moves through — is the scene:
+Write the measurement as a pairing: I_j = ⟨W_j, L⟩, where
+L = (I − T)⁻¹E is the equilibrium radiance field. The scene is
+**exactly the data that determines L** — no more:
 
-- **the support of the domain**: where events can happen — the
-  geometry, as surfaces (later: media regions) embedded in the
-  propagator's space;
-- **the local factors of the integrand**: emission L_e at emitting
-  surfaces, scattering f_s at material surfaces, sensor response W_e at
-  sensors — each bound to the piece of geometry where it applies.
+- **T, the transport side**: where events can happen and what happens
+  there — the geometry, as surfaces (later: media regions) embedded in
+  the propagator's space, with its scattering bound;
+- **E, the emission**: the sources, bound to the geometry that
+  carries them.
 
 The predecessor's strategy taxonomy said this in four words: *"Scene
 defines (T,E) — the world, exactly"* (docs/references/
-glsl-tracer-lessons.md; experience evidence, adopted here because the
-mathematics agrees with it). The scene is the *specimen* the laboratory
-examines. Techniques, estimators, policies, seeds, films, and record
-layouts are all *not* the scene: they are the instrument, and the
-dividing rule is that changing the specimen changes the integral,
-while changing the instrument changes only how the integral is
-estimated. (The one deliberate consequence, inherited from the
-predecessor's taxonomy as a theorem rather than a habit: a scene edit
-mid-accumulation mixes samples of different integrals — reset is
-mandatory. An instrument edit is not obliged to reset, per its own
-certificate.)
+glsl-tracer-lessons.md), and its four-way container split — scene /
+measurement / estimator / view — is the precedent this document now
+follows all the way. The scene is the *specimen* the laboratory
+examines; estimators, policies, seeds, and record layouts are the
+instrument.
 
-**Sensors are in the scene.** The charter's load-bearing sentence — the
-camera is the last factor *inside* the integrand, and pixel index j
-appears in W_e and nowhere else — decides this. Emitters and sensors
-are symmetric citizens of `endpoints/`; a world description that
-included lamps but not cameras would break the symmetry for no reason
-the mathematics recognizes. Which sensor a given render drives (when
-scenes eventually carry several) is a driver parameter — an instrument
-choice — but the sensors themselves, with their poses and responses,
-are specimen.
+**Sensors are not in the scene.** (Owner-reviewed reversal of this
+document's first draft, which bundled them on an integrand-membership
+argument that proves too much — by that criterion the propagator and
+the estimator's machinery would be "scene" too, and the word would
+stop cutting.) The criterion that actually cuts is the pairing above:
+**the light field depends on T and E and on no sensor.** A sensor in
+the present census has no body, occludes nothing, and appears in no
+intersection test — it is a *functional* evaluated against L. Emitters
+are the opposite: made of world-stuff (the area light is a quad whose
+own surface occludes shadow rays — a predecessor war story). E is
+coupled to T through shared geometry; W is coupled to nothing.
+
+The **measurement** is the scene's sibling, not its member: a sensor
+(pose + response W_j) with its film binding. The pixel index j lives
+in W_j and nowhere else (doc 02 §0), so "the image" is a family of
+functionals paired against one scene's field, and the four nouns each
+have one home: the scene owns (T, E), the measurement owns W_j, the
+estimator owns how the pairing is evaluated, the film owns
+accumulation. The consequences are operational, not aesthetic:
+
+- **Reuse.** Everything learnable from transport alone — guiding
+  caches, photon maps, radiance caches — is a function of the scene
+  and valid across all measurements, as a structural fact rather than
+  a convention.
+- **Reset discipline, with its sharp boundary.** A scene edit changes
+  L and invalidates every film everywhere (mid-accumulation it mixes
+  samples of different integrals — reset mandatory). A measurement
+  edit invalidates exactly its own film. An estimator edit resets
+  nothing, per its own certificate.
+- **The envelope splits cleanly.** A future physical camera divides
+  into a body (scene geometry, in T) and a response (measurement);
+  transient rendering bins W by path time — still a functional of L.
+
+None of this touches the *interface* symmetry of `endpoints/`:
+`Emitter` and `Sensor` remain symmetric sampling citizens (doc 02 §7)
+and the walk's `EndpointStart` is unchanged. Container membership and
+interface symmetry are different questions — the first draft's error
+was deducing the former from the latter.
 
 ## 2. The propagator relationship: the scene inhabits a space
 
@@ -86,6 +116,12 @@ compares one propagator family against another *on scenes authored for
 each*; it needs coordinate compatibility of the sn_K family, not
 scene-level propagator swapping.)
 
+The measurement inherits the same obligation: its sensor has a pose —
+`Point`s and `Tangent`s of the same space the scene inhabits — so a
+(scene, measurement) pairing is coherent only when both are authored
+against the scene's propagator. One writer for the pairing: the
+driver that binds them.
+
 ## 3. Identity: stable names are part of the contract
 
 Three consumers force stable identity on scene objects, none of them
@@ -110,10 +146,12 @@ Position taken, applying the predecessor's lesson 11 (its material
 names became accidentally load-bearing — record-key sort order leaked
 into dispatch order, bytes, and witness digests): **identity and
 provenance are separate name spaces from day one.** Every primitive,
-material, endpoint, and (later) medium region carries an explicit
+material, emitter, and (later) medium region carries an explicit
 integer id assigned at construction, stable under re-serialization,
 never derived from name sorting, insertion order of unrelated objects,
-or packing layout. Human-readable names are provenance — labels for
+or packing layout. Sensors carry the same discipline inside the
+measurement object — a different id space, because they are a
+different container (§1). Human-readable names are provenance — labels for
 people, never keys for machinery. Engine-side packed indices are a
 *representation* of ids (the pack map lives with the packer, in the
 engine), and the id → packed-index map is recorded so instruments can
@@ -122,8 +160,12 @@ translate back.
 ## 4. Representation: plain data over occupant references
 
 A `Scene` is a plain value: arrays of primitives (each a geometry
-occupant with a bound material id), an array of endpoints, the
-propagator binding, and the id tables of §3. Constructed by ordinary
+occupant with a bound material id), an array of emitters, the
+propagator binding, and the id tables of §3. A `Measurement` is a
+smaller plain value beside it: a sensor occupant and its film binding.
+The driver pairs them — `render(scene, measurement, policy, seed)` —
+and that pairing site is the one writer of the §2 coherence
+obligation. Constructed by ordinary
 TypeScript functions over the checked-in data files (`data/cornell-box/`,
 `data/cie/` — measured Cornell geometry, reflectances, emission; the
 POC's `buildCornellBox`/`buildBallOnPlane` are the quarry, their
@@ -143,13 +185,16 @@ decisions, downstream of the scene and never upstream: nothing in
 ## 5. Placement in the tree
 
 `scene/` sits **above the domain modules** (it references geometry
-occupants, materials, endpoints, and the propagator — it is a binding
+occupants, materials, emitters, and the propagator — it is a binding
 of occupants into a world) and **below `path-record/`, `estimator/`,
 and both executions** (everything that samples, records, or renders
-consumes the specimen). It imports downward only; neither execution
-owns it; the DAG rule that the POC violated (`engine → reference`
-for the `Scene` type) is dissolved by construction rather than
-patched. The full tree context is `04-rewrite-plan.md` §2.
+consumes the specimen). `measurement/` is its sibling module at the
+same level: it binds a sensor occupant (from `endpoints/`) to a film
+description, imports downward only, and neither module imports the
+other — the separateness of §1 held as a DAG fact. Neither execution
+owns either; the rule the POC violated (`engine → reference` for the
+`Scene` type) is dissolved by construction rather than patched. The
+full tree context is `04-rewrite-plan.md` §2.
 
 ## 6. Prior art, consulted for this decision
 
@@ -157,11 +202,17 @@ patched. The full tree context is `04-rewrite-plan.md` §2.
   *separate* top-level module (github.com/mmp/pbrt-v4, `src/pbrt/`) —
   independent precedent for exactly this split: the world description
   is core vocabulary; reading it from files is detachable machinery.
+  At the code level its wavefront integrator holds camera, film, and
+  the scene aggregate as *sibling members* — the scene/measurement
+  split of §1, even though pbrt's scene *files* bundle the camera
+  (authoring convenience, out of our scope).
 - **Mitsuba 3**'s scene is an instantiation of plugins with stable
   parameter identity exposed via traversal
   (mitsuba.readthedocs.io/en/stable/src/developer_guide.html) — the
   precedent for §3's future parameter surface, and for the scene as a
-  *binding of occupants* rather than a data format.
+  *binding of occupants* rather than a data format. Its render call
+  selects a sensor per render (`render(scene, sensor=k)`) — the
+  measurement chosen at pairing time, as §4 has it.
 - **Falcor** owns scene representation in its core library with
   GPU-resident packing separated from the logical scene
   (github.com/NVIDIAGameWorks/Falcor) — precedent for §4's
@@ -174,12 +225,14 @@ patched. The full tree context is `04-rewrite-plan.md` §2.
 ## Boundaries
 
 This document does not: design file formats, parsers, compilers, or
-any authoring surface (out of scope by owner directive); decide
-multi-sensor selection machinery (driver parameter; machinery waits
-for the second sensor, per the second-occupant rule); design instancing,
+any authoring surface (out of scope by owner directive); design the
+measurement's film semantics (doc 02 §10 — accumulation is a property
+of the estimator×film pair, owned where it was); design instancing,
 meshes, BVHs, or media regions (envelope — they join `geometry/` and
 `media/` as occupants and the scene's arrays extend, additions-only);
 or specify engine packing layouts (measured decisions, owned by the
-engine). The stated limit of §2 — no scene-level propagator swapping —
+engine). The first draft's multi-sensor-selection question dissolved
+under the amendment: sensors were never a scene array, so there is no
+selection machinery to design — a measurement names its sensor. The stated limit of §2 — no scene-level propagator swapping —
 is a limit of this document's claims, not a proven impossibility;
 revisiting it requires a design doc with a concrete occupant.

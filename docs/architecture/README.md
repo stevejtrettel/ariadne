@@ -48,9 +48,11 @@ mathematics, every interface reshaped or confirmed by the process.
   rule. Self-contained: reading 00 + 01 + 02 is the whole proposal.
 
 - `03-scene.md` — the scene given its first-class home (2026-07-20,
-  under the owner's zero-inheritance directive): what a scene is
-  mathematically (the specimen — support of the domain plus the local
-  factors of the integrand, sensors included), the scene-names-its-
+  under the owner's zero-inheritance directive; amended same day on
+  the owner's review): what a scene is mathematically — (T, E),
+  exactly the data that determines the equilibrium light field, with
+  the **measurement** (sensor + film binding, the W_j side of
+  I_j = ⟨W_j, L⟩) as its separate sibling; the scene-names-its-
   propagator binding, stable identity as contract, plain-data
   representation with authoring machinery out of scope.
 - `04-rewrite-plan.md` — **the operative structural plan**, superseding
