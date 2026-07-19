@@ -643,6 +643,21 @@ one thing):
   and the crippled-connect falsification experiment (00 §9, P2) as an
   estimator-layer acceptance criterion.
 
+**At meshes** (owner-adjudicated 2026-07-20, rewrite walkthrough):
+
+- **Shading normals are the documented apology, held as follows**: the
+  hit carries *both* normals as facts; geometry's measure Jacobians,
+  offsets, and visibility use n_g only (real area, real clearance);
+  the material frame is built on n_s; the reciprocity-breaking
+  asymmetry rides `TransportMode` (its second customer, after η²) with
+  Veach §5.3's correction transcribed under the
+  transcribe-with-deviations rule; the certificate reads "unbiased
+  w.r.t. the shading-normal model," a statement about a model, not
+  physics. Schüssler et al. 2017 (self-consistent microfacet
+  construction) is the named candidate for an actual fix, argued in
+  the meshes-era design doc. Analytic primitives are exempt: n_s ≡ n_g
+  and the present census carries zero apology.
+
 **At guiding:**
 
 - `sampleSubpath` gains a **direction-sampler parameter**
