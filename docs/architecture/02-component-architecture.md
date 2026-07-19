@@ -280,7 +280,20 @@ export interface Propagator {
    * |cosθ| is the surface's (caller-supplied), spreading is this
    * propagator's. */
   connect(a: Point, b: Point): readonly Connection[];
-  offsetOrigin(position: Point, normal: Tangent): Point;
+  /** Amended 2026-07-20 (owner adjudication in the rewrite
+   * walkthrough; supersedes `offsetOrigin(position, normal)`, which
+   * fused two owners): the propagator owns only the MECHANICS of
+   * moving a point off a surface in this space; the CLEARANCE is the
+   * intersector's own error bound, carried on the hit (geometry, §5)
+   * and composed at the single spawn site. Rationale: the offset
+   * magnitude is a fact about geometry's arithmetic, not about the
+   * space — a bound derived from data must be owned by the code path
+   * that moves the data (the predecessor's stale-majorant rule).
+   * pbrt-v4's pError/OffsetRayOrigin is the flat-space precedent.
+   * The ErrorBound currency (ulp-of-position vs absolute regimes —
+   * W-B mixes both) is designed in the stage-2 design doc; the
+   * verified W-B arithmetic redistributes, not changes. */
+  displace(p: Point, along: Tangent, clearance: ErrorBound): Point;
 }
 ```
 
@@ -306,6 +319,14 @@ Constructed once per vertex (the POC rebuilt a basis inside every
 material call); the *only* ambient↔local crossing point. At media time
 the contract relaxes to "z = the event kind's distinguished axis" with
 a frame-from-direction constructor (§15) — foreclosing nothing now.
+
+**Amended 2026-07-20 (owner adjudication, with §4's displace):
+whoever computes a position owns its uncertainty.** Every intersector
+reports its honest position-error bound on the hit it returns
+(`Hit.positionError: ErrorBound`); the W-B ±256-ulp knowledge lives
+here, as the analytic intersectors' declared bound, not in any
+propagator. A swapped intersector (meshes) brings its own bound and
+touches no other module.
 
 ## 6. `materials/` — chart-local scattering; the adjoint is live
 

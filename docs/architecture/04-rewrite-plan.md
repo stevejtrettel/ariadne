@@ -213,7 +213,13 @@ stage is done when its gate and all prior gates are green.
   formulas quarried with citation), `geometry/`, `materials/` (diffuse,
   mirror, dielectric — TransportMode live with its η² branch and the
   atypical-path witness test per doc 02 §6), `endpoints/`, `scene/`
-  (the four scenes rebuilt from `data/`). Gate: unit + χ² suites;
+  (the four scenes rebuilt from `data/`). Built in the **split offset
+  shape** (owner-adjudicated 2026-07-20, doc 02 §4/§5 amendments):
+  intersectors declare `positionError`, the euclidean occupant owns
+  `displace`, the one spawn site composes — the verified W-B
+  arithmetic redistributed along ownership lines, oracle gate
+  unchanged; the ErrorBound currency gets its argued paragraph in this
+  stage's design doc before the code. Gate: unit + χ² suites;
   per-function parity vs oracle math where twinned.
 - **Stage 3 — reference first light.** `measurement/` (sensor + film
   binding, doc 03 §1), `path-record/`, `estimator/` (walk, mis,
