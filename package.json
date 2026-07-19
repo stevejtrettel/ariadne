@@ -11,6 +11,7 @@
     "render:ref": "tsx scripts/render-reference.ts",
     "test": "vitest run",
     "test:watch": "vitest",
+    "verify": "vitest run -c vitest.verify.config.ts",
     "typecheck": "tsc --noEmit",
     "lint": "eslint .",
     "format": "prettier --write .",

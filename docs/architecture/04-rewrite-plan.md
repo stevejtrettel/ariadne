@@ -245,6 +245,15 @@ stage is done when its gate and all prior gates are green.
   commit, branch merged to main, and the milestone-status memory of
   this plan closed out.
 
+**The verification tier** (owner-adjudicated 2026-07-20): beside the
+fast suite stands `npm run verify` — slow, statistical, mathematical
+referee tests, CPU f64, minutes-are-fine: χ² of samplers against
+their declared densities, pdf normalization, energy conservation
+(white furnace across atoms + smooth part together), reciprocity.
+Standing obligation from stage 2 onward: **no sampler or density
+lands without its referee landing beside it** — same rank as the
+parity twins. Run per-module on change; full battery at stage gates.
+
 Bit-identical images are expected **nowhere** across the rewrite
 (arithmetic order legitimately differs); the gates above are the
 design/06 tiers — bit-exact where f32-specified, tolerance elsewhere,
