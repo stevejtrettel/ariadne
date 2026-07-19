@@ -328,6 +328,21 @@ here, as the analytic intersectors' declared bound, not in any
 propagator. A swapped intersector (meshes) brings its own bound and
 touches no other module.
 
+**Amended 2026-07-20 (owner adjudications, rewrite walkthrough):**
+(1) **Shapes are per-space occupants** — a sphere in S³ is a
+different formula than in ℝ³; geometry's intersectors are authored
+against a space, like scenes. The honest cost of the founding bet,
+stated: adding a geometry to the space menu means writing
+intersectors for it, not only a propagator. (2) **The hit carries
+the orientation facts** — which side was struck and, at media time,
+the three named region fields (from / to / owner — the predecessor's
+war-story form; a single "material at hit" field cannot state the
+fix). Geometry states these facts once; consumers apply policy and
+never re-derive them. The POC's "materials own sidedness" drift is
+not inherited. Shape argued in the stage-2 design doc; a cleaner
+form than the three-field system may be proposed there, but must
+meet the same war-story constraint.
+
 ## 6. `materials/` — chart-local scattering; the adjoint is live
 
 ```ts
