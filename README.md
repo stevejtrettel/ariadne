@@ -2,7 +2,7 @@
 
 A research renderer: a programmable laboratory for light transport, built on TypeScript, WebGPU, and WGSL. For research and for art.
 
-All project documentation lives under [docs/](docs/): the founding worldview ([docs/overview/](docs/overview/)), design decisions ([docs/design/](docs/design/)), the experiment lab notebook ([docs/experiments/](docs/experiments/)), and annotated sources ([docs/references/](docs/references/)). The worldview documents describe commitments and reasoning, not a specification; the concrete design is worked out — and measured — as we build.
+All project documentation lives under [docs/](docs/): the founding worldview ([docs/overview/](docs/overview/)), the top-down synthesis ([docs/architecture/](docs/architecture/)), design decisions ([docs/design/](docs/design/)), the experiment lab notebook ([docs/experiments/](docs/experiments/)), and annotated sources ([docs/references/](docs/references/)). The worldview documents describe commitments and reasoning, not a specification; the concrete design is worked out — and measured — as we build.
 
 ## Requirements
 

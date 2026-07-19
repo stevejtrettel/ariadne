@@ -23,6 +23,15 @@ Contents:
   material notes, experiment 006).
 - `light-transport.md` — the measurement equation, importance, and
   bidirectional strategy taxonomy (design/09: the light tracer; later BDPT).
+- `estimator-theory.md` — techniques, MIS variants, and correctness
+  certificates: the papers behind the architecture vocabulary's amendments
+  (docs/architecture/00 and 01).
+- `glsl-tracer-lessons.md` — experience evidence mined from the
+  predecessor renderer (~/Code/pathtracerGLSL): validations of the
+  architecture's bets from its four-era history, adopted style rules for
+  the refactor stages, war-story interface rules with mechanisms, and
+  verification lessons (docs/architecture/02 §9/§15/§16). Never design
+  authority — the standing handoff rule.
 - `path-data.md` — recording/storing/reusing path data: OpenPGL's
   record-then-derive architecture and ReSTIR's replay-vs-reconnection
   storage duality (design/07's path-record vocabulary amendment).
