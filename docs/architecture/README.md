@@ -62,6 +62,19 @@ mathematics, every interface reshaped or confirmed by the process.
   both executions, the POC-as-frozen-oracle protocol, seed
   compatibility as a binding constraint, and the rewrite staged by
   functionality with per-path oracle gates.
+- `05-scene-occupants.md` — the scene-occupant **capability model**
+  (2026-07-20, owner-directed; one thread of Stage 2): every occupant is
+  described by which of three capabilities (`intersect` / `sample` /
+  `evaluate`) it provides; emitters and sensors are a radiometric role on a
+  geometric carrier; materials and emitters are one `DecomposedMeasure`
+  seen from two sides; strategies name their capability and abstain
+  honestly when it is absent.
+- `06-code-map.md` — the **code map**: the four kinds of decision
+  (is / compute / carry / plumbing), "Is" as stage + light field + camera
+  with per-capability routing, carriage as a modality, the coupling
+  criterion that decides when a name becomes a folder, and the full `src/`
+  tree with reserved substrates and triggers. The `src/` skeleton
+  (empty homes + role-READMEs) was created ahead of the code from this.
 
 - `reviews/` — archived review-round records (round-1.md, round-2.md):
   the raw adjudications behind 02. Historical — their internal
