@@ -10,7 +10,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { areaToSolidAngle, euclidean } from '../../src/propagator';
-import type { Point, Vec3 } from '../../src/propagator';
+import type { ErrorBound, Point, Vec3 } from '../../src/propagator';
 import { euclidean as firstAttemptEuclidean } from '../../first-attempt/src/propagator';
 
 const REL = 1e-12; // hugely above the sqrt round-trip's ~1 ulp (~2e-16 relative)
@@ -67,6 +67,39 @@ describe('first attempt parity: Euclidean connect', () => {
         const o = theirs[0]!;
         for (const cos of COS_THETAS) {
           expect(relClose(areaToSolidAngle(u.spreading, cos), o.areaToSolidAngle(cos))).toBe(true);
+        }
+      }
+    }
+  });
+});
+
+describe('first-attempt cross-check: displace vs the W-B offset (secondary, ballpark)', () => {
+  // W-B's constants as our bound: 256 f32 ulps ≈ 2^-15 relative, its near-zero
+  // scale 1/65536 = 2^-16 absolute. Different mechanics (our additive fractional
+  // vs their branched integer-ulp), so agreement is loose by design — a
+  // disagreement beyond a small factor is a finding, not a target.
+  const WB: ErrorBound = { relative: 2 ** -15, absolute: 2 ** -16 };
+  const NORMALS: Vec3[] = [
+    { x: 0, y: 1, z: 0 },
+    { x: 1, y: 0, z: 0 },
+    { x: 0, y: 0, z: -1 },
+    { x: 0, y: -1, z: 0 },
+  ];
+
+  it('agrees in direction and to within a small factor over the battery', () => {
+    for (const p of POINTS) {
+      for (const n of NORMALS) {
+        const ours = euclidean.displace(p, { base: p, dir: n }, WB);
+        const theirs = firstAttemptEuclidean.offsetOrigin(p, n);
+        for (const ax of ['x', 'y', 'z'] as const) {
+          const a = ours[ax] - p[ax]; // our nudge on this axis
+          const b = theirs[ax] - p[ax]; // W-B nudge
+          const bothTiny = Math.abs(a) < 1e-6 && Math.abs(b) < 1e-6;
+          expect(bothTiny || Math.sign(a) === Math.sign(b)).toBe(true);
+          // within ~4x, plus a floor absorbing the near-zero axes
+          expect(Math.abs(a - b)).toBeLessThanOrEqual(
+            3 * Math.max(Math.abs(a), Math.abs(b)) + 1e-6,
+          );
         }
       }
     }

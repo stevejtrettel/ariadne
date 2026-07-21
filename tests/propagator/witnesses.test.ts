@@ -5,7 +5,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { areaToSolidAngle, euclidean } from '../../src/propagator';
-import type { Connection, Point } from '../../src/propagator';
+import type { Connection, ErrorBound, Point, Tangent } from '../../src/propagator';
 
 const A: Point = { x: 1, y: 2, z: 3 };
 const B: Point = { x: 4, y: -6, z: 3 }; // span (3, −8, 0): |span|² = 73, |span| = √73
@@ -72,5 +72,46 @@ describe('area → solid-angle Jacobian mint', () => {
 
   it('at cosθ = 1 the Jacobian is the raw spreading', () => {
     expect(areaToSolidAngle(73, 1)).toBe(73);
+  });
+});
+
+describe('displace: the self-intersection offset', () => {
+  const BOUND: ErrorBound = { relative: 2 ** -15, absolute: 2 ** -16 };
+  const up: Tangent = { base: A, dir: { x: 0, y: 1, z: 0 } };
+
+  it('moves the point off the surface, along the normal', () => {
+    const q = euclidean.displace(A, up, BOUND);
+    expect(q.y).toBeGreaterThan(A.y); // nudged in +y
+    expect(q.x).toBe(A.x); // normal has no x/z part → those axes are not moved
+    expect(q.z).toBe(A.z);
+  });
+
+  it('the offset is f32-exact (decision-adjacent, f32-specified)', () => {
+    const q = euclidean.displace(A, up, BOUND);
+    expect(Math.fround(q.x)).toBe(q.x);
+    expect(Math.fround(q.y)).toBe(q.y);
+    expect(Math.fround(q.z)).toBe(q.z);
+  });
+
+  it('scales with magnitude: a far point is nudged more than a near one', () => {
+    const near: Point = { x: 0, y: 1, z: 0 };
+    const far: Point = { x: 0, y: 1000, z: 0 };
+    const nearOff =
+      euclidean.displace(near, { base: near, dir: { x: 0, y: 1, z: 0 } }, BOUND).y - 1;
+    const farOff =
+      euclidean.displace(far, { base: far, dir: { x: 0, y: 1, z: 0 } }, BOUND).y - 1000;
+    expect(farOff).toBeGreaterThan(nearOff);
+  });
+
+  it('keeps an absolute floor at the origin (the relative part vanishes there)', () => {
+    const o: Point = { x: 0, y: 0, z: 0 };
+    const q = euclidean.displace(o, { base: o, dir: { x: 0, y: 1, z: 0 } }, BOUND);
+    expect(q.y).toBeCloseTo(2 ** -16, 9); // relative·0 = 0, so the offset is the floor
+  });
+
+  it('a bigger bound nudges farther', () => {
+    const small = euclidean.displace(A, up, { relative: 2 ** -15, absolute: 2 ** -16 }).y - A.y;
+    const big = euclidean.displace(A, up, { relative: 2 ** -13, absolute: 2 ** -16 }).y - A.y;
+    expect(big).toBeGreaterThan(small);
   });
 });

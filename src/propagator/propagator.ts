@@ -11,10 +11,11 @@
 // form is finalized against the second occupant (S³/H³, milestone 2). The
 // *concept* is fixed now; the representation finalizes then (doc 02 §4).
 //
-// `displace` (the self-intersection offset) is deliberately NOT here yet: it
-// needs the ErrorBound currency and couples to geometry's hit error, so it
-// lands at the offset boundary, not with this core (Stage-2 plan, walkthrough
-// 2026-07-20).
+// `displace` (the self-intersection offset) is here, with `ErrorBound` — the
+// clean fractional bound chosen in the Stage-2 walkthrough (2026-07-20).
+// Geometry mints the bound on its hit; the propagator owns only the mechanics
+// of moving off the surface in this space. The offset is f32-specified
+// (doc 06), because it is decision-adjacent.
 
 import { jacobian } from '../measure';
 import type { Jacobian } from '../measure';
@@ -82,6 +83,22 @@ export interface Connection {
   readonly spreading: number;
 }
 
+/**
+ * A bound on how far a computed position may sit from the true surface, in the
+ * two regimes floating point forces apart (Stage-2 walkthrough 2026-07-20): a
+ * `relative` part that scales with the coordinate magnitude (float spacing is
+ * ~|x|·ε — the far-from-origin regime), plus an `absolute` floor (the near-zero
+ * regime, where a small coordinate still carries absolute arithmetic error).
+ * The true surface lies within `relative·|p| + absolute` of the computed point.
+ * Minted by geometry — each intersector's honest bound, carried on its hit
+ * (`Hit.positionError`); consumed by `displace`. Scalar now; a per-axis form is
+ * an additions-only extension when meshes need it.
+ */
+export interface ErrorBound {
+  readonly relative: number;
+  readonly absolute: number;
+}
+
 export interface Propagator {
   /**
    * All connecting trajectories from `a` to `b`: possibly empty (coincident or
@@ -89,7 +106,16 @@ export interface Propagator {
    * callers must handle the empty case.
    */
   connect(a: Point, b: Point): readonly Connection[];
-  // displace(...) joins at the offset boundary — see the module header.
+  /**
+   * A spawn origin for a ray leaving `p` along the based normal `along`, nudged
+   * off the surface far enough to clear `clearance` — the intersector's
+   * position-error bound (geometry's, carried on the hit). The propagator owns
+   * only the MECHANICS of the move in this space; "along the normal" is a
+   * flat-space idiom — a curved occupant moves along a geodesic. The offset is
+   * f32-specified (doc 06): both runtimes compute it in f32, or a
+   * self-intersection yes/no could fork the twins.
+   */
+  displace(p: Point, along: Tangent, clearance: ErrorBound): Point;
 }
 
 /**
