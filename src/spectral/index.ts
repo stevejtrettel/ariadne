@@ -8,6 +8,7 @@ export {
   heroWavelength,
   pathWavelengths,
 } from './wavelengths';
+export type { SpectralSample } from './wavelengths';
 export { uniformDistribution, wavelengthPdfSum } from './distribution';
 export type { SpectralDistribution } from './distribution';
 export {

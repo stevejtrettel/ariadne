@@ -43,6 +43,16 @@ whole-path products deliberately have no type (doc 02 §3).
 
 - `measure.ts` — the algebra: `Measure`, `Density`, `Jacobian`,
   `density`/`jacobian` (minting), `convert`, `ratio`.
+- `decomposed.ts` — the measure *vocabulary*: `DecomposedMeasure`, one
+  generic object for every random decision (doc 02 §3, design/11). A
+  measure on X in its Lebesgue decomposition — atoms + curves + an
+  absolutely-continuous part — sampled by a two-level draw (one selector
+  uniform over all components + a within-component draw) and evaluated
+  per component. **Scalar throughout** (a density is colourless); the
+  spectral value that rides on a sampled point lives with the occupant
+  (materials/, endpoints/), which is what keeps the referee value-blind.
+  First caller: materials; emitter/sensor/wavelength/light-selection
+  instances follow.
 - `index.ts` — public surface.
 
 Grows in place: `'volume' | 'length' | 'discrete'` join the union with

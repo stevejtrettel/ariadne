@@ -146,6 +146,29 @@ First occupant: `Uniform` on [360, 830]. Second occupant, on deck and not built:
 the sech² visible-sensitivity distribution. Swapping occupants changes convergence
 only — addressing, replay, and the estimator contract are untouched.
 
+**Amended 2026-07-21 (owner-approved, during the design/11 materials
+walkthrough): C is a named constant that compiles to the right code, and
+placement is a reserved seam.**
+
+- **C stays a named constant, not a runtime variable.** pbrt's
+  `NSpectrumSamples` and Mitsuba's compile-time variants are the precedent, and
+  C is load-bearing for the hot record and SIMD width (design/05). The
+  commitment is sharpened: the packet width is driven *by* the constant
+  `WAVELENGTH_COUNT`, so changing C (RGB `C=3`, hi-fi `C=8`) is a one-constant
+  recompile — no literal `4` welded into type shapes. The residual softening
+  owed in `spectral/`: the packet types (`Spectral4` for values; materials'
+  `SpectralSample` for wavelengths, design/11 §5) are *sized by the constant*
+  rather than written as literal 4-tuples. A runtime-variable C is machinery
+  with no consumer (design/00) — not built.
+- **Placement is a reserved seam.** Today the hero *draw* is swappable
+  (`SpectralDistribution`, above), but companion *placement* is fixed to
+  Wilkie's even rotation — deliberately, since even rotation covers the band
+  uniformly whatever the hero and keeps the spectral MIS clean. Alternative
+  placements (a Gaussian spread around the hero, stratified) have no consumer.
+  The general form, when one arrives, is a single `SpectralSampler`
+  (`u → the whole packet + its pdfs`) unifying hero-draw and placement, of which
+  even-rotation-uniform is the first occupant. Reserved in prose, not built.
+
 **3. The estimator contract.** The general form is Wilkie eq. 11: lane j
 contributes $f(X,\lambda^j) / \sum_k p(\lambda^k)\, p(X\mid\lambda^k)$. Milestone 1
 implements the honest special case: path sampling is wavelength-independent

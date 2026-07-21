@@ -3,3 +3,12 @@
 
 export { convert, density, jacobian, ratio } from './measure';
 export type { Density, Jacobian, Measure } from './measure';
+export { decomposedMeasure } from './decomposed';
+export type {
+  AbsolutelyContinuous,
+  Atom,
+  Component,
+  Curve,
+  DecomposedMeasure,
+  DecomposedSample,
+} from './decomposed';

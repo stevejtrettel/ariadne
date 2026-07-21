@@ -55,6 +55,16 @@ Contents:
   tests), the precision policy (f64 first attempt, f32-specified decision inputs), the
   three strengths of twin, and the verification tiers. Part 2 (path-level
   bridge semantics) deferred until GPU paths exist.
+- `11-materials.md` — **Proposed** (2026-07-21, Stage-2, after the materials
+  walkthrough): the generic `DecomposedMeasure` object (Lebesgue trichotomy —
+  atoms / curves / AC — that `measure/` grows into, sampled by a two-level draw
+  mapped onto the reserved `BsdfLobe`/`BsdfU`/`BsdfV` axes) and its first
+  instance, chart-local materials; the scalar-measure / spectral-value layering
+  (forced by the DAG, and the hero-wavelength split seen from the other side);
+  diffuse / mirror / dielectric as trichotomy components with the Fresnel
+  cancellation *derived*; the Veach-honest `TransportMode` naming with both η²
+  formulas and the atypical-path witness; the two-flavor referee battery.
+  Reduced radiance and curves named-but-deferred.
 - `10-acceleration.md` — **Proposed** (2026-07-20, Stage-2, after a prior-art
   research pass): the BVH design. Primitives are boundable + intersectable
   (the procedural-primitive model — meshes / analytic / SDFs / instances all

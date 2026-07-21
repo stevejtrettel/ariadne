@@ -19,6 +19,16 @@
 /** Number of wavelengths that ride one path. Unanimous prior art (design/04). */
 export const WAVELENGTH_COUNT = 4;
 
+/**
+ * The wavelengths in flight on a path — the hero plus its companions (design/04).
+ * Sized by `WAVELENGTH_COUNT`, not welded to 4 (design/04's C-is-a-named-constant
+ * amendment); written as a 4-tuple while C = 4. Consumers (materials, endpoints)
+ * evaluate their spectra at these to produce a `Spectral4`. Carries only the λ
+ * while every material is non-dispersive; the dispersion carrier-migration seam
+ * (doc 02 §3) is where it would grow companion pdfs.
+ */
+export type SpectralSample = readonly [number, number, number, number];
+
 /** The committed spectral domain, equal to the CIE table domain (design/04). */
 export const LAMBDA_MIN = 360;
 export const LAMBDA_MAX = 830;
