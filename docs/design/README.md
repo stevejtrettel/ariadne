@@ -55,3 +55,11 @@ Contents:
   tests), the precision policy (f64 first attempt, f32-specified decision inputs), the
   three strengths of twin, and the verification tiers. Part 2 (path-level
   bridge semantics) deferred until GPU paths exist.
+- `10-acceleration.md` — **Proposed** (2026-07-20, Stage-2, after a prior-art
+  research pass): the BVH design. Primitives are boundable + intersectable
+  (the procedural-primitive model — meshes / analytic / SDFs / instances all
+  one abstraction); two-level (TLAS/BLAS) eventual, single-level now; the
+  build/traversal split maps onto the two runtimes (binned-SAH recursive for
+  `definition` now, wide/compressed/stackless reserved-and-measured for
+  `optimized`); traversal on bounded chords (the curved-space seam, free in
+  the interface); and the gate = `=== linearAggregate`. Sources cited.

@@ -3,7 +3,7 @@
 **Bucket:** Is — Light field · **Status:** active (Stage 2)
 
 The loci where events happen: shapes (per-space occupants in `shapes/`),
-intersection, and the surface frame at a hit — the *only* ambient↔local
+intersection, and the surface frame at a hit — the _only_ ambient↔local
 crossing point. The hit states its facts once, not re-derived: its
 position-error bound (`Hit.positionError`) and orientation (which side was
 struck). Intersection goes through an `accel/` aggregate from the start, never
