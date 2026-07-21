@@ -13,7 +13,7 @@ export default defineConfig({
     },
   },
   test: {
-    include: ['tests/**/*.test.ts', 'src/**/*.test.ts', 'oracle/tests/**/*.test.ts'],
+    include: ['tests/**/*.test.ts', 'src/**/*.test.ts', 'first-attempt/tests/**/*.test.ts'],
     // The verification tier (slow statistical referees) runs separately:
     // `npm run verify` → vitest.verify.config.ts.
     exclude: ['tests/verify/**', '**/node_modules/**'],

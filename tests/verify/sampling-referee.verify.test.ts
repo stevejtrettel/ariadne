@@ -4,7 +4,7 @@
 // onward: no sampler or density lands without its referee landing beside it.
 //
 // First residents: the generator's statistical referees, quarried from
-// oracle/tests/sampling/statistics.test.ts (verified oracle suite). Sanity
+// first-attempt/tests/sampling/statistics.test.ts (verified first attempt suite). Sanity
 // gates, not TestU01: pcg4d's deep quality is Jarzynski & Olano (JCGT 2020);
 // these catch us breaking it in integration (bad key packing, truncation).
 

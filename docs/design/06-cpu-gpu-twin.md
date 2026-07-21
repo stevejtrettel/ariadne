@@ -51,7 +51,7 @@ owed at the end of milestone 1, before milestone 2 — committed, not vague.
 
 **f32 on the GPU is forced** (no portable f64 in WGSL — the platform doc).
 **f64 on the CPU is chosen**: the reference is two oracles at once — a
-_semantics_ oracle (is the algorithm right?) and a _precision_ oracle (is f32
+_semantics_ first attempt (is the algorithm right?) and a _precision_ first attempt (is f32
 adequate here?) — and only a genuinely higher-precision reference can
 separate those questions. When the sides disagree, the structure of the
 disagreement is the diagnosis: ulp-scale scattered noise is f32 being f32;
@@ -133,7 +133,7 @@ hooks inside the real integrator (values recorded are the values computed —
 never a re-derivation; hash-gated invisible when absent), the GPU by decoding
 a poisoned, per-path trace buffer (engine/trace-layout.ts — the machine-shaped
 half). The comparator is machine-blind: sides are "a" and "b"; by convention a
-is the f64 oracle.
+is the f64 first attempt.
 
 **Structural comparands, in decision order.** Per bounce: hit-vs-miss →
 primitive identity → quad-triangle identity → event kind → delta lobe →

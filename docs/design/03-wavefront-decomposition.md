@@ -196,7 +196,7 @@ are added as subsystems arrive, and a seam's promotion cites its trigger:
 
 ## Build plan (within milestone 1)
 
-Order of authorship: CPU reference first (the oracle everything else is checked
+Order of authorship: CPU reference first (the first attempt everything else is checked
 against), then the shared WGSL math library verified P1-style, then R0 (cheapest
 plumbing — also the first end-to-end image), then R1, then R2; experiments 001/002;
 then the default is locked and the seam ladder updated with the measured numbers.

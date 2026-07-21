@@ -589,7 +589,7 @@ media's majorant obligations land there too.
 
 ## 12. The executions
 
-**`reference/`** — the f64 oracle and always-whole renderer (principle
+**`reference/`** — the f64 first attempt and always-whole renderer (principle
 8): drivers, scene data, film, observers/transcripts, and the fork
 protocol (unified, occupant-blind, over `path-record.ts`). Admission
 test unchanged: when it disagrees with the engine, it is presumed
@@ -814,7 +814,7 @@ an idealized line emitter; owner-adjudicated 2026-07-20):
 
 > **Superseded 2026-07-20 by `04-rewrite-plan.md` §7** (owner's
 > zero-inheritance directive: total rewrite staged by functionality;
-> the POC becomes the frozen oracle). The stage *gates'* evidence
+> the POC becomes the frozen first attempt). The stage *gates'* evidence
 > discipline survives in the new plan; the "in place" part is dead.
 > Kept for the record; do not build from it.
 

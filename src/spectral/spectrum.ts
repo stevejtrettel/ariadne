@@ -4,7 +4,7 @@
 // visibly: linear interpolation between tabulated points, clamp-to-edge
 // outside the measured domain (data/cornell-box/README.md).
 //
-// Quarried from oracle/src/spectral/spectrum.ts (verified by the oracle
+// Quarried from first-attempt/src/spectral/spectrum.ts (verified by the first attempt
 // suite) per docs/architecture/04-rewrite-plan.md §5.
 
 import { WAVELENGTH_COUNT } from './wavelengths';

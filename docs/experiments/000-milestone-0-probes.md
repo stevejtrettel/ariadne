@@ -17,7 +17,7 @@ Summary of what each measured and found (all findings **synthetic-tier**):
   boundary; over-provisioned mostly-idle launches ~25–31 µs with a
   capacity-proportional floor.
 - **P3 — queue idiom:** append → setup → indirect dispatch verified against a CPU
-  oracle at four fill levels; indirect ≈ max-launch in cost; indirect chosen as
+  first attempt at four fill levels; indirect ≈ max-launch in cost; indirect chosen as
   default (cost independent of queue capacity).
 - **P4 — bandwidth curve:** ~0.30→2.43 ns/record from 16→128 B (dense streaming);
   SoA/hybrid ≈ 25% faster than AoS at 64 B _for dense access_.

@@ -4,7 +4,7 @@
 // table is data/cie/CIE_xyz_1931_2deg.csv (CIE 018:2019,
 // DOI 10.25039/CIE.DS.xvudnb9b — provenance in data/cie/README.md).
 //
-// Quarried from oracle/src/spectral/cie.ts (verified by the oracle suite)
+// Quarried from first-attempt/src/spectral/cie.ts (verified by the first attempt suite)
 // per docs/architecture/04-rewrite-plan.md §5.
 
 import type { Spectral4 } from './spectrum';

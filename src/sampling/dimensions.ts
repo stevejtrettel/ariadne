@@ -3,9 +3,9 @@
 // never of path history — which is what makes replay, low-discrepancy backends,
 // and PSSMLT mutations possible. See docs/design/01-sample-coordinates.md.
 //
-// Quarried from oracle/src/sampling/dimensions.ts under the binding
+// Quarried from first-attempt/src/sampling/dimensions.ts under the binding
 // seed-compatibility constraint (docs/architecture/04-rewrite-plan.md §6):
-// axis numbering is part of the oracle-gate contract and must not change.
+// axis numbering is part of the first-attempt-parity contract and must not change.
 //
 // Named seam (doc 02 §15, at BDPT): the axis formula gains a subpath-region
 // term — axis = subpath·REGION + (base | bounce block), camera region = 0,

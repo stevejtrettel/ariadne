@@ -4,10 +4,10 @@
 // path microscope wraps any provider in a RecordingProvider. Consumers never
 // know which one they hold. See docs/design/01-sample-coordinates.md.
 //
-// Quarried from oracle/src/sampling/provider.ts under the binding
+// Quarried from first-attempt/src/sampling/provider.ts under the binding
 // seed-compatibility constraint (docs/architecture/04-rewrite-plan.md §6):
 // the HashProvider keying, seed decorrelation, and value construction are
-// part of the oracle-gate contract and must not change.
+// part of the first-attempt-parity contract and must not change.
 
 import { pcg4d, u32ToUnitF32 } from './pcg4d';
 

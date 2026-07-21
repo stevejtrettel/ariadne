@@ -104,7 +104,7 @@ wavelength map). Spawn origins are decision-adjacent geometry: a
 side-dependent offset magnitude would fork paths structurally at every
 epsilon-marginal comparand, which is the disease itself. This joins the
 small f32-specified set deliberately; the CPU thereafter traces from the
-f32-quantized origin (pure, deterministic, still its own f64 oracle
+f32-quantized origin (pure, deterministic, still its own f64 first attempt
 everywhere else).
 
 The per-component near-zero fallback is load-bearing here, not theoretical:

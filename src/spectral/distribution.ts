@@ -5,7 +5,7 @@
 // docs/references/spectral.md) without touching addressing, replay, or the
 // estimator contract.
 //
-// Quarried from oracle/src/spectral/distribution.ts per
+// Quarried from first-attempt/src/spectral/distribution.ts per
 // docs/architecture/04-rewrite-plan.md §5.
 
 import { LAMBDA_MAX, LAMBDA_MIN, heroWavelength, pathWavelengths } from './wavelengths';

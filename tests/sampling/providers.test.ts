@@ -1,6 +1,6 @@
 // Behavioral tests for the provider seams (design/01): the overlay seam
 // PSSMLT and scripted debugging stand on, the recording seam the microscope
-// stands on, and the stream's name→axis contract. The oracle gate pins the
+// stands on, and the stream's name→axis contract. The first attempt gate pins the
 // generator's values; these pin the semantics around it.
 
 import { describe, expect, it } from 'vitest';

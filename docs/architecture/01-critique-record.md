@@ -166,7 +166,7 @@ in full, not merely by verdict.
    the pivot of the tooling decision (below).
 
 8. **The tooling staircase.** Keep hand-writing both backends; the
-   golden-vector oracle it recommends is, in spirit, the parity harness
+   golden-vector first attempt it recommends is, in spirit, the parity harness
    we already run (named here as a durable artifact); build no
    home-grown IR. When propagator count makes twin duplication hurt, run
    a focused Slang spike, decided by whether autodiff'd manifold
@@ -209,7 +209,7 @@ in full, not merely by verdict.
    exists (reversal is a sign-bug factory; anisotropy and polarization
    need transported frames).
 7. **One-source-both-backends IR** (see Adopted 8's caveat — the twin's
-   independence is the oracle).
+   independence is the first attempt).
 8. **Machine-blindness as method.** Declaring the machine out of scope
    is legitimate for a definition core, but this project's history shows
    the machine terrain shaped _invariants_, not just representations

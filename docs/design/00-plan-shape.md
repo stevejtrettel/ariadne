@@ -52,7 +52,7 @@ relevant — in addition to its `docs/references/` entry.
 **Empirical measurement is part of authoring, not an afterthought** (owner-pinned,
 2026-07-17, after milestone 0). Performance-relevant representational decisions are
 made against measured numbers on real hardware, not folklore — and the measurement
-follows the discipline milestone 0 established: every probe carries a **CPU oracle**
+follows the discipline milestone 0 established: every probe carries a **CPU first attempt**
 for correctness (plausible timings from silently no-oped GPU work fooled us once;
 only the oracles caught it), GPU error surfacing stays on, results are recorded
 **device-stamped in the decision doc** they feed, and conclusions cite curve shapes
@@ -129,7 +129,7 @@ doubling the cost of every feature:
   not merely statistical over images. Single-path replay against the reference is the
   primary debugging instrument, and it is built in milestone 1, not later.
 - **The CPU side runs in f64.** The GPU is an f32 machine; the reference doubles as the
-  higher-precision oracle for the numerical-robustness questions (grazing hits, long
+  higher-precision first attempt for the numerical-robustness questions (grazing hits, long
   products, scale ratios) that f32 will eventually raise.
 - **Scope rule:** anything invariant-bearing (sampling math, densities and measures,
   material evaluation, propagator math) exists on both sides. Purely representational
@@ -138,7 +138,7 @@ doubling the cost of every feature:
 - **Order of authorship:** for new mathematics, the CPU version is written first or
   concurrently. Settling the math in a debuggable f64 environment before meeting WGSL's
   debugging experience is the cheap order, and it gives the GPU implementation an
-  oracle from its first frame.
+  first attempt from its first frame.
 
 ## Milestones
 

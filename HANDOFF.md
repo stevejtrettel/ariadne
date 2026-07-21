@@ -123,7 +123,7 @@ The new system is derived from exactly three admissible sources:
    microscopes).
 
 The POC contributes exactly two things and nothing else: it is the
-**oracle** (its images and behaviors are the acceptance tests the new
+**first attempt** (its images and behaviors are the acceptance tests the new
 system must pass) and a **quarry** (individual verified computations —
 an intersector formula, offset arithmetic — may be copied with
 citation into homes chosen from scratch). **No file placement, no
@@ -149,7 +149,7 @@ decision.
 
 Also satisfied the honest way under the rewrite: "the CPU renderer is
 always whole" means the POC stays alive, frozen, and fully functional
-as *the* renderer until its successor passes the oracle gates — no
+as *the* renderer until its successor passes the first attempt gates — no
 half-migrated hybrid ever exists. POC deleted only at the end.
 
 ## 5. The immediate task (pending Steve's approval — propose, don't do)
@@ -169,8 +169,8 @@ Redraft the charter's structural sections (§2 tree, §12 executions,
    compiler, "for a long long time" — Steve's words); the scene's
    *representation and placement* is in scope and currently undesigned.
 3. **The plan becomes a rewrite staged by functionality** — first
-   light → PT vs oracle → LT → instruments re-derived — with gates =
-   oracle agreement + parity/bridge suites. The six-stage refactor's
+   light → PT vs first attempt → LT → instruments re-derived — with gates =
+   first attempt agreement + parity/bridge suites. The six-stage refactor's
    *gates* were independently praised and their evidence discipline
    survives; the "in-place" part is dead.
 4. Then whatever adversarial scrutiny Steve wants — noting the lesson

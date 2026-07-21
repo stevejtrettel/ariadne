@@ -11,10 +11,10 @@
 // wavelengths" convention of design/04, with the residual ulp bound measured
 // in experiment 003 (≤1 ulp hero, ≤2 ulp after rotation, device-stamped).
 //
-// Quarried verbatim from oracle/src/spectral/wavelengths.ts (verified by the
-// oracle suite + exp 003) per docs/architecture/04-rewrite-plan.md §5; the
+// Quarried verbatim from first-attempt/src/spectral/wavelengths.ts (verified by the
+// first attempt suite + exp 003) per docs/architecture/04-rewrite-plan.md §5; the
 // wavelength map is an f32-specified decision input (design/06), so this
-// arithmetic is pinned by the oracle gate.
+// arithmetic is pinned by the first attempt gate.
 
 /** Number of wavelengths that ride one path. Unanimous prior art (design/04). */
 export const WAVELENGTH_COUNT = 4;

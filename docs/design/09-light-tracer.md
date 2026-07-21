@@ -175,7 +175,7 @@ the complementarity and are compared qualitatively only.
      engine. Per-workgroup binning is struck: the film exceeds workgroup
      memory and splats have no locality, so it means sort machinery for
      an unproven problem.
-   - _Workloads._ pcg4d-generated splat streams a CPU oracle regenerates
+   - _Workloads._ pcg4d-generated splat streams a CPU first attempt regenerates
      exactly (the P3 pattern): uniform over the film, and hotspot(p) —
      probability p into a small disc, p swept 0.01 → 1 for the contention
      curve. Phase 2, once the reference occupant exists: a replayed real

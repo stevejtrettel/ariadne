@@ -68,7 +68,7 @@ and, when the sides disagree, name the exact comparand that forked.
 ## Boundaries
 
 CPU transcript and comparison logic live in `reference/` (the explain-itself
-oracle role); the dump plumbing is `engine/` (machine-shaped); the UI is the
+first attempt role); the dump plumbing is `engine/` (machine-shaped); the UI is the
 twins page. No new dependencies; no changes to records, queues, or the
 estimator. The f32-emulated CPU trace (design/06's named third mode) stays
 unbuilt — reconsider only if a fork's mechanism resists explanation with the

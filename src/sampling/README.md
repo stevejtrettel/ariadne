@@ -34,11 +34,11 @@ WGSL twin lands with the engine stage) GPU. Design authority:
 
 ## The binding constraint
 
-This module is **seed-compatible with the oracle by construction**
+This module is **seed-compatible with the first attempt by construction**
 (docs/architecture/04-rewrite-plan.md §6, owner-approved): the hash,
 the value construction, and the axis numbering are quarried from the
-verified oracle implementation and pinned by `tests/sampling/
-oracle-gate.test.ts`. Same seed ⇒ same paths as the oracle ⇒ every
+verified first attempt implementation and pinned by `tests/sampling/
+first-attempt-parity.test.ts`. Same seed ⇒ same paths as the first attempt ⇒ every
 rewrite gate is a per-path, per-decision comparison. Do not change
 the arithmetic here; a generator upgrade (e.g. an Owen-scrambled
 Sobol backend behind the same `value(axis)` seam) is a new provider,

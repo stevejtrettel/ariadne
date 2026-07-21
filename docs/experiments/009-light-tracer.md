@@ -68,7 +68,7 @@ pcg4d-generated (CPU-regenerable) uniform and hotspot(p) — fraction p of 2²�
 splats into one pixel, values U[0,1) — plus the **replayed stream**: 280,479
 real splats recorded from one wave of the CPU reference light tracer on
 cornell-glass at 256² (seed 9007, depth 16), converted through the identical
-wavelength-pdf + CIE path the renderer uses. Oracle: f64 accumulation of the
+wavelength-pdf + CIE path the renderer uses. First attempt: f64 accumulation of the
 same stream. Determinism: bytewise diff of two identical runs from zero.
 Throughput: K waves per submission (K = 16, or 4 for p ≥ 0.5), median of 5
 after 2 warmups; the fixed candidates' per-wave resolve pass is priced in.
@@ -77,7 +77,7 @@ baseline that prices the pattern minus atomicity and measures the race.
 
 A process note for the record: the subgroup module's first run failed shader
 compilation (missing `enable subgroups`), every dispatch no-op'd, and the
-readback surfaced stale garbage — which the oracle FAILed loudly, exactly
+readback surfaced stale garbage — which the first attempt FAILed loudly, exactly
 the poison-lesson posture experiments 000/design-02 installed. Fixed and
 re-run; `fixed-sg`'s results below are from the valid module.
 
@@ -94,7 +94,7 @@ Throughput, µs per wave (2²⁰ splats synthetic; 280k replayed):
 | hotspot 100% | 150    | **>1.5e6, skipped** | 4,725     | **275**  |
 | **replayed** | 213    | 650                 | **362**   | 362      |
 
-Correctness (vs f64 oracle) and determinism:
+Correctness (vs f64 first attempt) and determinism:
 
 | candidate      | meanRel (synthetic)                                  | meanRel (replayed) | deterministic                             |
 | -------------- | ---------------------------------------------------- | ------------------ | ----------------------------------------- |

@@ -105,7 +105,7 @@ Two consequences worth stating:
   emitter *positional* emission — not separate "material" and "light"
   machineries for this.
 
-The present census this must serve (verified in `oracle/`): materials are
+The present census this must serve (verified in `first-attempt/`): materials are
 diffuse/dielectric (`bsdf`) and mirror; the emitter is the quad area light;
 the sensor is the camera (no body in the present census, doc 03 §1). The
 point/laser/line cases above are named by the model and implemented when they

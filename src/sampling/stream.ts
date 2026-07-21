@@ -3,9 +3,9 @@
 // addressing scheme) and reads them from a provider. Call sites never do axis
 // arithmetic, so the addressing can only be right or wrong in one place.
 //
-// Quarried from oracle/src/sampling/stream.ts (docs/architecture/
+// Quarried from first-attempt/src/sampling/stream.ts (docs/architecture/
 // 04-rewrite-plan.md §5): the name→axis translation is the addressing
-// contract of design/01 and part of the oracle-gate seed compatibility.
+// contract of design/01 and part of the first-attempt-parity seed compatibility.
 
 import { BaseSlot, BounceSlot, EndpointSlot, baseAxis, bounceAxis } from './dimensions';
 import type { SampleProvider } from './provider';

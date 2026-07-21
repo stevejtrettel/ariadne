@@ -45,8 +45,8 @@ chromatic adaptation — the deliberately boring standard pipeline.
   the CSV parser for the `data/` tables.
 - `cie.ts` — the CIE observer, XYZ contribution, sRGB encoding.
 
-Quarried from the verified oracle implementation with citation
-(doc 04 §5); pinned against it by `tests/spectral/oracle-gate.test.ts`.
+Quarried from the verified first attempt implementation with citation
+(doc 04 §5); pinned against it by `tests/spectral/first-attempt-parity.test.ts`.
 
 ## Named seams (not built)
 

@@ -63,7 +63,7 @@ Each probe states its question, method, output, and the decision it feeds.
   `src/sampling/pcg4d.ts`?
 - **Method:** a compute kernel evaluates the generator for a grid of sample keys and
   axes (including edge values: 0, 0xffffffff, the seeds and axes the TS tests use);
-  readback compares u32 hash lanes and the f32 unit values against the TS oracle.
+  readback compares u32 hash lanes and the f32 unit values against the TS first attempt.
   Exhaustive agreement required — one mismatch fails the probe.
 - **Output:** pass/fail; the verified `sampling.wgsl` joins `src/sampling/`.
 - **Feeds:** closes Milestone S's deferred item. Also our first end-to-end compute
@@ -95,7 +95,7 @@ Each probe states its question, method, output, and the decision it feeds.
   dispatch?
 - **Method:** stage A appends a hash-selected subset of items to a queue
   (`atomicAdd` counter + write); stage B consumes it. Three consumption strategies,
-  all verified against a CPU oracle of the same hash selection (the sampling module
+  all verified against a CPU first attempt of the same hash selection (the sampling module
   again):
   - (a) **direct dispatch** with the count known to the CPU — the baseline, not
     available in real frames, present to price the others;
@@ -208,7 +208,7 @@ full, ~25 µs nearly-empty** — idle workgroups are cheap but the launch itself
 capacity-proportional floor.
 
 **P3 — queue idiom.** Correctness: PASS for all 12 strategy × live-fraction
-combinations (count and order-independent checksum vs the CPU oracle). Cost per
+combinations (count and order-independent checksum vs the CPU first attempt). Cost per
 produce→consume step over N=2²⁰ items, µs:
 
 | live fraction | direct (baseline) | indirect | max-launch |
@@ -241,7 +241,7 @@ million-path stage pass. Chunked hybrid recovers nearly all of full SoA's advant
 with half the bindings.
 
 **P5 — megakernel vs classified wavefront** (2¹⁹ items, 8 bounces; agreement PASS at
-every fraction, both variants also PASS vs the CPU oracle at small N):
+every fraction, both variants also PASS vs the CPU first attempt at small N):
 
 | divergence | mega ms/frame | wavefront ms/frame | ratio |
 | ---------- | ------------- | ------------------ | ----- |
@@ -277,8 +277,8 @@ P5's two faithfully-synthesizable omissions added: per-bounce stochastic termina
 (megakernel loops with early exit; wavefront maintains a dense double-buffered live
 queue — the real architecture shape) and 8-way material dispatch with heterogeneous
 costs (one coherent indirect dispatch per class; 13 passes per bounce). Register
-pressure deliberately not faked. Both variants verified against a fresh CPU oracle
-(termination + classes in the oracle), full-N agreement at every config:
+pressure deliberately not faked. Both variants verified against a fresh CPU first attempt
+(termination + classes in the first attempt), full-N agreement at every config:
 
 | config              | mega ms | wavefront ms | ratio |
 | ------------------- | ------- | ------------ | ----- |
@@ -319,7 +319,7 @@ boundaries is cheap insurance even while fusing by default.
 
 **P5c — the optimization ladder** (same device, 2026-07-17): why the wavefront is
 slow, decomposed by applying candidate optimizations cumulatively at the realistic
-config (8-way, survival 0.8). Every rung verified against the P5b CPU oracle _and_
+config (8-way, survival 0.8). Every rung verified against the P5b CPU first attempt _and_
 the megakernel's full-N output, with output buffers poisoned before each correctness
 run (see the lesson below). Reference megakernel: 3.88 ms/frame.
 

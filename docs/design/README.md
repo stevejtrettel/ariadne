@@ -52,6 +52,6 @@ Contents:
   decision rule, and the named BDPT deferral.
 - `06-cpu-gpu-twin.md` — the permanent CPU/GPU twinning: the role taxonomy of
   `src/` (domain modules / reference / engine / probes, defined by admission
-  tests), the precision policy (f64 oracle, f32-specified decision inputs), the
+  tests), the precision policy (f64 first attempt, f32-specified decision inputs), the
   three strengths of twin, and the verification tiers. Part 2 (path-level
   bridge semantics) deferred until GPU paths exist.

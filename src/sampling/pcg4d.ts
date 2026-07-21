@@ -4,11 +4,11 @@
 // All arithmetic is exact u32 (Math.imul + >>> 0) so a WGSL mirror using native
 // u32 ops produces bit-identical results.
 //
-// Quarried verbatim from oracle/src/sampling/pcg4d.ts (verified by the oracle
-// suite and experiment 003). Seed compatibility with the oracle is a BINDING
+// Quarried verbatim from first-attempt/src/sampling/pcg4d.ts (verified by the first attempt
+// suite and experiment 003). Seed compatibility with the first attempt is a BINDING
 // constraint of the rewrite (docs/architecture/04-rewrite-plan.md §6): this
-// arithmetic is what makes every oracle gate a per-path comparison. Any change
-// here breaks the microscope against the oracle and must not happen.
+// arithmetic is what makes every first attempt gate a per-path comparison. Any change
+// here breaks the microscope against the first attempt and must not happen.
 
 export type U32x4 = [number, number, number, number];
 

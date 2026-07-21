@@ -59,9 +59,9 @@ mathematics, every interface reshaped or confirmed by the process.
   doc 02 §2 and §16: the eventual tree designed from the envelope and
   the §15 ledger (version 1 is its prefix by construction), the
   additions-only property, the observation vocabulary re-homed above
-  both executions, the POC-as-frozen-oracle protocol, seed
+  both executions, the POC-as-frozen-first attempt protocol, seed
   compatibility as a binding constraint, and the rewrite staged by
-  functionality with per-path oracle gates.
+  functionality with per-path first attempt gates.
 - `05-scene-occupants.md` — the scene-occupant **capability model**
   (2026-07-20, owner-directed; one thread of Stage 2): every occupant is
   described by which of three capabilities (`intersect` / `sample` /

@@ -27,7 +27,7 @@ surprised us teaches more than one that confirmed us.
 ## Method
 
 Enough detail that the experiment could be re-run and the numbers re-derived,
-including the correctness oracle guarding it.
+including the correctness first attempt guarding it.
 
 ## Results
 
@@ -50,7 +50,7 @@ when conditions change.
 
 Rules, inherited from `docs/design/00-plan-shape.md`:
 
-- every experiment has a CPU oracle or equivalent correctness guard — timing
+- every experiment has a CPU first attempt or equivalent correctness guard — timing
   numbers from unverified GPU work are worse than no numbers (they look true);
 - output buffers are poisoned before correctness runs (experiment 000's hard
   lesson: a broken variant "passed" on a previous variant's stale results);
