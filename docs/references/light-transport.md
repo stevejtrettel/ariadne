@@ -33,8 +33,13 @@ used, and the use site cites back here.
   f\*(ωo → ωi) = f(ωi → ωo), the η² radiance-compression factor at
   refractive boundaries (the factor our Dielectric's transmit weight
   already carries in radiance mode), and the shading-normal correction.
-  Cited by design/09's Boundaries to argue the whole apparatus is
-  dormant in the slice — and to name the trigger that ends the dormancy.
+  Design/09 originally deferred this distinction because complete glass
+  enter/exit factors cancel at its supported connections. The single-interface
+  review in [design/11](../design/11-single-interface-transport.md) now derives
+  the required radiance/power distinction directly and exposes the current
+  light-tracer error, now corrected in both CPU and GPU. That review states
+  a precise kernel duality instead of
+  treating an unspecified adjoint as a material or BDPT contract.
   https://pbr-book.org/3ed-2018/Light_Transport_III_Bidirectional_Methods/The_Path-Space_Measurement_Equation
 
 - **Mitsuba 3, `perspective.cpp`** (`sample_direction` / `importance`) —

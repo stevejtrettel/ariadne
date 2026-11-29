@@ -68,8 +68,8 @@ is a sample of _every_ pixel's integral (zero where it misses): the
 unbiased divisor is the total path count (W·H)·waves. Folding the
 1/(W·H) into the constant replaces A_j by A_film and leaves the film
 dividing by waves alone (decision 3's "+1 spp per wave"). So a
-light-path vertex v with radiance-carrying throughput β (defined so that
-β·f_s estimates L(v→o)) splats, to the pixel containing x_f(v):
+light-path vertex v with sampled-power weight β splats, to the pixel
+containing x_f(v):
 
     splat = β · f_s(v; ω_in → ω_{v→o}) · cosθ_v · V(v,o)
               · fl² / (A_film · d² · cos³θ)
@@ -96,7 +96,7 @@ forward map and lives beside it.
 Position: uniform by area on the (single, one-sided) quad light — the
 existing `sampleQuadArea`, p_A = 1/A. Direction: cosine-weighted on the
 front hemisphere — the existing polar map, p_ω = cosθ₀/π. The
-radiance-carrying throughput after the emission vertex is
+sampled-power weight after the emission vertex is
 
     β₁ = Le · cosθ₀ / (p_A · p_ω) = π · A · Le
 
@@ -105,9 +105,11 @@ radiance-carrying throughput after the emission vertex is
 itself also connects (the camera sees the emitter directly):
 splat₀ = Le · cosθ_v · V · fl² / (A_film · d² · cos³θ · p_A) with Le
 one-sided.
-Subsequent bounces update β exactly as PT updates throughput (f·cos/pdf for
-continuous, delta weight for delta) and run the same roulette from the same
-start bounce.
+Subsequent bounces use the shared material contract in forward-power mode,
+dividing scattering density by sampling density, or atomic scattering mass
+by sampling probability. Camera paths request radiance mode instead.
+[Design/11](11-single-interface-transport.md) derives the distinction and
+records the implementation and acceptance tests.
 
 ### What pure light tracing cannot render (expected, not a bug)
 
@@ -232,26 +234,26 @@ the complementarity and are compared qualitatively only.
   Trigger: when caustic-heavy scenes make neither pure strategy acceptable
   alone.
 - **No photon/VCM variants**; same trigger family, further out.
-- **No transport-mode (adjoint) machinery.** A general light tracer
-  evaluates BSDFs in importance transport: the adjoint form
-  f\*(ωo → ωi) = f(ωi → ωo), the η² radiance-compression factor at
-  refractive boundaries, and the shading-normal correction (pbrt
-  §16.1.3). Here the whole apparatus is dormant, for two reasons worth
-  recording separately. Connection-side: the only continuous material
-  (Lambertian) is symmetric, and the asymmetric materials are delta —
-  which cannot connect (above). Throughput-side: light paths _do_
-  refract through the dielectric, whose transmit weight carries the
-  radiance-mode 1/η_rel² (bsdf.ts) that importance transport would
-  omit — but every connectable vertex lies outside the closed glass
-  sphere, so the factor has telescoped to 1 by connection time (the
-  closed enter/exit-pair cancellation the material's own comment
-  already records). Reusing the materials unchanged is therefore exact,
-  not approximate. Trigger for the TransportMode seam: a rough
-  transmissive material, shading normals, or a scene where a
-  connectable vertex can sit inside a dielectric.
+- **Transport convention — deferral superseded by the 2026-10-03 review.**
+  The original light tracer carried a sampled-power weight but applied the
+  dielectric's camera-radiance transmission factor. In the original scene,
+  the light and connectable vertices are outside the closed glass sphere;
+  complete enter/exit factors cancel at connections. This explains why that
+  scene does not expose the error. It does not establish a general material
+  contract. Intermediate roulette probabilities can still differ, with
+  survival compensation preserving the mean. Single-interface tests exposed that incorrect weight directly. Both CPU
+  and GPU now request the correct forward-power coefficient. See
+  [design/11](11-single-interface-transport.md) for the derivation, explicit
+  transport convention, and passing acceptance tests. The Lambertian
+  connection formula is unchanged. Shading normals and rough transmission
+  remain separate future work.
 - **Light-path microscope transcripts**: the PathObserver seam extends
   naturally (slot identity makes transcription well-defined) but is not
   built now; noted as the microscope's second-occupant moment.
+  _Superseded 2026-07-18 (annotation added 2026-10-03): built under
+  design/07's amendment, "The second occupant: light paths, and the
+  path-record vocabulary" — `LightMicroscope` over the shared path-record
+  schema and the GPU light trace; acceptance met in experiment 009 part E._
 - The second scene light, light selection (the idle LightSelect axis), and
   non-diffuse emission all stay out until a scene demands them.
 
@@ -300,3 +302,89 @@ the complementarity and are compared qualitatively only.
    part B, prediction audit included._
 5. All existing suites and gates untouched (PT paths do not change — the
    endpoint-block amendment renumbers nothing).
+
+## Uniform-emitter normalization check (2026-10-03)
+
+The independent answer is radiance, not a comparison between two tracers:
+a plane emitting constant radiance `Le` and filling the view must give
+`Le` at every pixel. This is the camera's film-average-radiance convention;
+it is not a model of irradiance on a physical sensor behind a finite lens.
+
+For a plane perpendicular to the camera axis at distance `z`, the visible
+rectangle has area `A = A_film z² / fl²`. At an off-axis point,
+`d = z / cosθ` and `cosθ_v = cosθ`. Substitution into the emitter connection
+gives
+
+```
+Le · cosθ · fl² / (A_film · cos³θ · d² · (1/A)) = Le.
+```
+
+Thus one uniform-area sample in each pixel's projected rectangle makes an
+exact light wave: every pixel receives `Le`. Ordinary random light waves
+have noisy pixel occupancy, but their whole-image mean is exactly `Le`
+when every sampled emitter point lies in frame. Enlarging the emitter by
+two in each dimension changes the one-pixel estimator to `4 Le` with
+probability `1/4`, zero otherwise. Missed connections must still count.
+
+`tests/reference/camera-normalization.test.ts` checks these predictions
+through both CPU tracers at distances 0.5, 2, and 32, narrow and wide fields
+of view, multiple resolutions, and off-center samples throughout the image.
+The full render loops also check resolution and sample-count normalization,
+using a constant test sensor response to eliminate wavelength noise.
+All 15 tests pass. Temporary changes to the cosine exponent and wave count
+both make this suite fail; those changes were restored.
+
+A local WebGPU check also ran R0, R1, R2, and LT on three configurations
+(1×1 at distance 0.5, 7×5 at 2, 8×6 at 32), seven samples/waves each.
+All recovered mean radiance 2, all pixels counted seven samples/waves, and
+LT matched CPU pixel occupancy with the same seed. Maximum absolute pixel
+error against the CPU result was below `1e-5`; no GPU validation errors.
+These checks establish direct-emitter normalization in Euclidean space.
+They do not establish finite-aperture, filtered-film, or non-Euclidean
+camera behavior. No production normalization formula changed.
+
+## One diffuse reflection check (2026-10-03)
+
+A square emitter at `z = h` illuminates a parallel Lambertian receiver at
+`z = 0`. The camera sits between the planes and faces the receiver. The
+emitter reflects nothing, so every nonzero image contribution contains
+exactly one reflection. The independent target at receiver point `(x,y)` is
+
+```
+L(x,y) = (rho Le / pi) integral_light h² / (h² + (s-x)² + (t-y)²)² ds dt.
+```
+
+The kernel contains the source cosine, receiver cosine, and inverse-square
+distance. The test computes this integral in closed form using
+`div((u,v)/(h²+u²+v²)) = 2h²/(h²+u²+v²)²` and integrating the four boundary
+edges. Pixel values are averages of this function over the receiver patch
+seen by each pixel; Gauss quadrature refinement checks their accuracy.
+
+`tests/reference/diffuse-reflection.test.ts` checks two estimator routes:
+
+- Camera tracing: deterministically integrate next-event contributions
+  with the uniform-area source law, and BSDF-hit contributions with the
+  cosine-direction law pulled back to source area. Their sum agrees with
+  the independent answer within `2e-5` absolute, allowing for ray-origin
+  offsets. Both strategies contribute; omitting either is not this test.
+- Light tracing: every sampled path landing in the visible receiver patch
+  contributes `rho Le A_light / A_view`. The incident angular law is
+  already in the emitted power packet; the outgoing diffuse cosine and
+  camera geometry cancel to `1/A_view`. The test varies incidence, viewing
+  angle, camera distance, and albedo, including zero reflectance.
+
+The real CPU render loops also pass per-pixel checks against the independent
+answer at 3×3 and 16,384 samples/waves, with separate seeds. The camera
+uses two hit iterations to include both receiver NEE and the competing
+emitter hit; this still measures only one reflection. Test-only changes
+adding an extra diffuse cosine or counting both camera strategies at full
+weight each cause failures and were restored. All nine new tests pass.
+
+The WebGPU check used the same fixture at 3×3 and 1,024 samples/waves on
+Apple Metal 3, Chrome 154. R0/R1/R2 agreed with the CPU within `4.2e-7`
+absolute per pixel; LT within `3.3e-6`. The predicted whole-image mean was
+`0.1964500`; camera renders gave approximately `0.1965489`, LT `0.1976299`.
+All pixel counts were correct and there were no GPU validation errors.
+This establishes this unoccluded, planar, single-reflection case; it does
+not establish general MIS correctness or depth-limit semantics. Production
+transport formulas were unchanged.

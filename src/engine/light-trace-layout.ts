@@ -216,7 +216,11 @@ export function decodeLightTrace(raw: Float32Array, ctx: DecodeContext): PathRec
       normal: r.vec3(base + 2),
       secondTriangle: r.u(base, 2) === 1,
     };
-    connections.push(decodeConnection(r, base + 3, v, ctx.width));
+    // Delta/back-face vertices do not attempt a camera connection. Their
+    // untouched slot is poison, not an attempted-but-invalid connection.
+    if (r.u(base + 3, 0) !== LIGHT_TRACE_POISON) {
+      connections.push(decodeConnection(r, base + 3, v, ctx.width));
+    }
 
     let event: ScatterEvent | null = null;
     let throughputAfter: Spectral4 | null = null;

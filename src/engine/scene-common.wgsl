@@ -43,9 +43,6 @@ const PRIM_STRIDE: u32 = 6u;
 // Shadow-ray far margin, relative (design/08) — twin of integrator.ts.
 const SHADOW_MARGIN: f32 = 1e-5;
 const PRIM_KIND_SPHERE: f32 = 0.0;
-const MATERIAL_LAMBERTIAN: f32 = 0.0;
-const MATERIAL_MIRROR: f32 = 1.0;
-const MATERIAL_DIELECTRIC: f32 = 2.0;
 const ROULETTE_START: u32 = 3u;
 const PI: f32 = 3.14159265358979323846;
 

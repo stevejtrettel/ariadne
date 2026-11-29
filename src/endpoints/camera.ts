@@ -9,8 +9,8 @@ import type { Vec3 } from '../geometry/vec';
 import { add, cross, dot, length, negate, normalize, scale, sub } from '../geometry/vec';
 
 /** The published Cornell camera parameterization: pinhole, physical film
- * size at focal distance. A delta endpoint in both position and direction —
- * the estimator treats the first hit like a hit after a specular bounce. */
+ * size at focal distance. Position is fixed at the pinhole; directions vary
+ * continuously with the sampled film point. */
 export interface PinholeCameraSpec {
   readonly position: Vec3;
   readonly direction: Vec3;

@@ -60,6 +60,7 @@ fn power_heuristic(pdf_a: f32, pdf_b: f32) -> f32 {
 // incident side; eta_rel = η_transmitted/η_incident. Returns 1 under total
 // internal reflection. (pbrt-v4 — docs/references/materials.md.)
 fn fresnel_dielectric(cos_i: f32, eta_rel: f32) -> f32 {
+  if (eta_rel == 1.0) { return 0.0; }
   let sin2_t = (1.0 - cos_i * cos_i) / (eta_rel * eta_rel);
   if (sin2_t >= 1.0) {
     return 1.0;
@@ -73,7 +74,124 @@ fn fresnel_dielectric(cos_i: f32, eta_rel: f32) -> f32 {
 // Refracted direction via Snell's law; n faces the incident side and the
 // caller guarantees no total internal reflection.
 fn refract_direction(wo: vec3f, n: vec3f, cos_i: f32, eta_rel: f32) -> vec3f {
+  if (eta_rel == 1.0) { return -wo; }
   let sin2_t = (1.0 - cos_i * cos_i) / (eta_rel * eta_rel);
   let cos_t = sqrt(max(0.0, 1.0 - sin2_t));
   return -wo * (1.0 / eta_rel) + n * (cos_i / eta_rel - cos_t);
+}
+
+// ---- shared material contract (design/11) ---------------------------------
+// Pure material arithmetic: callers supply spectral values, not scene buffers.
+const MATERIAL_LAMBERTIAN: f32 = 0.0;
+const MATERIAL_MIRROR: f32 = 1.0;
+const MATERIAL_DIELECTRIC: f32 = 2.0;
+const TRANSPORT_RADIANCE: u32 = 0u;
+const TRANSPORT_POWER: u32 = 1u;
+const BSDF_CONTINUOUS: u32 = 0u;
+const BSDF_DELTA: u32 = 1u;
+// Diagnostic codes shared with the existing camera/light transcript layouts.
+const BSDF_LOBE_MIRROR: u32 = 1u;
+const BSDF_LOBE_REFLECT: u32 = 2u;
+const BSDF_LOBE_TRANSMIT: u32 = 3u;
+
+struct BsdfContext {
+  wo: vec3f, // toward previous vertex, away from the surface
+  normal: vec3f,
+  transport: u32,
+}
+
+struct BsdfEvaluation {
+  valid: bool,
+  f: vec4f,
+  scattering_density: vec4f, // f * abs(n·wi), relative to solid angle
+  pdf: f32,
+}
+
+struct BsdfSample {
+  valid: bool,
+  kind: u32,
+  direction: vec3f,
+  scattering_density: vec4f, // continuous case: already includes the cosine
+  pdf: f32,
+  scattering_mass: vec4f, // delta case: no angular density or extra cosine
+  probability: f32,
+  lobe: u32,
+  u_lobe: f32,
+  fresnel_f: f32,
+}
+
+fn bsdf_evaluate(material: f32, spectrum: vec4f, context: BsdfContext, wi: vec3f) -> BsdfEvaluation {
+  var result: BsdfEvaluation;
+  let cosine = dot(wi, context.normal);
+  if (material != MATERIAL_LAMBERTIAN || dot(context.wo, context.normal) <= 0.0 || cosine <= 0.0) {
+    return result;
+  }
+  result.valid = true;
+  result.f = spectrum * (1.0 / 3.14159265358979323846);
+  result.scattering_density = result.f * cosine;
+  result.pdf = lambertian_pdf(cosine);
+  return result;
+}
+
+fn bsdf_sample(
+  material: f32, spectrum: vec4f, eta: f32, context: BsdfContext,
+  u_lobe: f32, u: vec2f,
+) -> BsdfSample {
+  var result: BsdfSample;
+  let cos_o = dot(context.wo, context.normal);
+  if (material == MATERIAL_LAMBERTIAN) {
+    result.direction = lambertian_sample_direction(context.normal, u.x, u.y);
+    let evaluation = bsdf_evaluate(material, spectrum, context, result.direction);
+    result.valid = evaluation.valid;
+    result.kind = BSDF_CONTINUOUS;
+    result.scattering_density = evaluation.scattering_density;
+    result.pdf = evaluation.pdf;
+    return result;
+  }
+  result.kind = BSDF_DELTA;
+  if (material == MATERIAL_MIRROR) {
+    if (cos_o <= 0.0) { return result; }
+    result.valid = true;
+    result.direction = reflect_about(context.wo, context.normal);
+    result.scattering_mass = spectrum;
+    result.probability = 1.0;
+    result.lobe = BSDF_LOBE_MIRROR;
+    return result;
+  }
+  if (material != MATERIAL_DIELECTRIC || cos_o == 0.0) { return result; }
+  var n = context.normal;
+  var eta_walk = eta; // n_next/n_previous along the constructed walk
+  if (cos_o < 0.0) {
+    n = -n;
+    eta_walk = 1.0 / eta_walk;
+  }
+  let cos_i = abs(cos_o);
+  let f_r = fresnel_dielectric(cos_i, eta_walk);
+  result.valid = true;
+  result.u_lobe = u_lobe;
+  result.fresnel_f = f_r;
+  if (u_lobe < f_r) {
+    result.direction = reflect_about(context.wo, n);
+    result.scattering_mass = spectrum * f_r;
+    result.probability = f_r;
+    result.lobe = BSDF_LOBE_REFLECT;
+  } else {
+    result.direction = refract_direction(context.wo, n, cos_i, eta_walk);
+    var mass = 1.0 - f_r;
+    if (context.transport == TRANSPORT_RADIANCE) {
+      mass /= eta_walk * eta_walk;
+    }
+    result.scattering_mass = spectrum * mass;
+    result.probability = 1.0 - f_r;
+    result.lobe = BSDF_LOBE_TRANSMIT;
+  }
+  return result;
+}
+
+// dK/dP; caller has checked sample.valid. Inactive fields are never divided.
+fn bsdf_sample_weight(sample: BsdfSample) -> vec4f {
+  if (sample.kind == BSDF_CONTINUOUS) {
+    return sample.scattering_density * (1.0 / sample.pdf);
+  }
+  return sample.scattering_mass * (1.0 / sample.probability);
 }

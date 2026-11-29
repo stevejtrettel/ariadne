@@ -4,6 +4,13 @@
 is deliberately left to experiment 002; this document fixes the fields, their
 types, and the arguments.)
 
+**2026-10-03 correction:** Codex proposed retaining both the surface point
+and the offset ray origin without adequately explaining or justifying the
+need. That poorly explained idea is withdrawn and removed from the work plan,
+not deferred for a later decision. The implemented record remains 64 B.
+Its position field holds the offset ray origin; references below identifying
+it with the previous surface point describe the existing numerical approximation.
+
 The plan named the opening position (design/00, open question 2): identity,
 position, direction, throughput, previous pdf, and flags ride; **everything else
 argues its way in**; target ≤ 64 B. Milestone 0 priced the target (P4: ~0.4 ms per

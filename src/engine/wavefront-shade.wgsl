@@ -64,6 +64,8 @@ fn shade_and_extend(rec: PathRecord, hit: SceneHit) {
 
   let header0 = prim_vec(hit.prim, 0u);
   let material_kind = header0.y;
+  let material_spectrum = eval_spectrum4(u32(header0.z), u32(header0.w), lambdas);
+  let bsdf_context = BsdfContext(wo, hit.normal, TRANSPORT_RADIANCE);
 
   // --- Next event estimation (continuous materials only).
   if (material_kind == MATERIAL_LAMBERTIAN && dot(wo, hit.normal) > 0.0) {
@@ -88,14 +90,19 @@ fn shade_and_extend(rec: PathRecord, hit: SceneHit) {
         let blocked = occluded(shadow_origin, light_sample.point, light);
         if (!blocked) {
           let le2 = emitted(light, light_sample.normal, -conn.arrival_direction, lambdas);
-          let f = eval_spectrum4(u32(header0.z), u32(header0.w), lambdas) * (1.0 / PI);
+          let evaluation = bsdf_evaluate(material_kind, material_spectrum, bsdf_context, wi);
+          let scattering_density = evaluation.scattering_density;
           let pdf_sa = light_sample.pdf_area * propagator_area_to_solid_angle(conn.distance, cos_light);
-          let weight = power_heuristic(pdf_sa, lambertian_pdf(cos_surface));
-          contribution += throughput * f * le2 * (weight * cos_surface / pdf_sa);
+          // No competing BSDF-hit strategy at the final allowed hit.
+          var weight = 1.0;
+          if (bounce + 1u < uni.max_depth) {
+            weight = power_heuristic(pdf_sa, evaluation.pdf);
+          }
+          contribution += throughput * scattering_density * le2 * (weight / pdf_sa);
           if (tracing) {
             trace_nee(bounce, light_sample.point, light_sample.pdf_area, cos_light,
               TRACE_NEE_VISIBLE, pdf_sa, weight, cos_surface,
-              throughput * f * le2 * (weight * cos_surface / pdf_sa));
+              throughput * scattering_density * le2 * (weight / pdf_sa));
           }
         } else if (tracing) {
           trace_nee(bounce, light_sample.point, light_sample.pdf_area, cos_light,
@@ -118,70 +125,25 @@ fn shade_and_extend(rec: PathRecord, hit: SceneHit) {
   if (bounce + 1u >= uni.max_depth) {
     return;
   }
-  var next_direction: vec3f;
-  var next_throughput: vec4f;
-  var next_prev_delta: bool;
-  var next_prev_pdf: f32;
-  if (material_kind == MATERIAL_LAMBERTIAN) {
-    if (dot(wo, hit.normal) <= 0.0) {
-      // back face: the CPU twin's sample() returns null
-      if (tracing) { trace_event_absorbed(bounce); }
-      return;
-    }
-    let bu = sample_value(px, py, sample_index, bounce_axis(bounce, SLOT_BSDF_U), uni.seed_mix);
-    let bv = sample_value(px, py, sample_index, bounce_axis(bounce, SLOT_BSDF_V), uni.seed_mix);
-    next_direction = lambertian_sample_direction(hit.normal, bu, bv);
-    let cos_theta = dot(next_direction, hit.normal);
-    if (cos_theta <= 0.0) {
-      if (tracing) { trace_event_absorbed(bounce); }
-      return;
-    }
-    let f = eval_spectrum4(u32(header0.z), u32(header0.w), lambdas) * (1.0 / PI);
-    let pdf = lambertian_pdf(cos_theta);
-    next_throughput = throughput * f * (cos_theta / pdf);
-    next_prev_delta = false;
-    next_prev_pdf = pdf;
-    if (tracing) { trace_event_continuous(bounce, next_direction, pdf); }
-  } else if (material_kind == MATERIAL_MIRROR) {
-    if (dot(wo, hit.normal) <= 0.0) {
-      if (tracing) { trace_event_absorbed(bounce); }
-      return;
-    }
-    next_throughput = throughput * eval_spectrum4(u32(header0.z), u32(header0.w), lambdas);
-    next_prev_delta = true;
-    next_prev_pdf = 0.0;
-    next_direction = reflect_about(wo, hit.normal);
-    if (tracing) { trace_event_delta(bounce, next_direction, TRACE_LOBE_MIRROR, 0.0, 0.0); }
-  } else {
-    // Dielectric: reflect with probability F, transmit with 1−F; both delta.
-    // The BsdfLobe axis's first consumer (design/01). Transmission carries
-    // the radiance factor 1/η_rel² (docs/references/materials.md).
-    let cos_o = dot(wo, hit.normal);
-    if (cos_o == 0.0) {
-      if (tracing) { trace_event_absorbed(bounce); }
-      return;
-    }
-    let u_lobe = sample_value(px, py, sample_index, bounce_axis(bounce, SLOT_BSDF_LOBE), uni.seed_mix);
-    var n = hit.normal;
-    var eta_rel = prim_vec(hit.prim, 1u).z;
-    if (cos_o < 0.0) {
-      n = -n;
-      eta_rel = 1.0 / eta_rel;
-    }
-    let cos_i = abs(cos_o);
-    let f_r = fresnel_dielectric(cos_i, eta_rel);
-    let tint = eval_spectrum4(u32(header0.z), u32(header0.w), lambdas);
-    if (u_lobe < f_r) {
-      next_throughput = throughput * tint;
-      next_direction = reflect_about(wo, n);
-      if (tracing) { trace_event_delta(bounce, next_direction, TRACE_LOBE_REFLECT, u_lobe, f_r); }
+  let u_lobe = sample_value(px, py, sample_index, bounce_axis(bounce, SLOT_BSDF_LOBE), uni.seed_mix);
+  let bu = sample_value(px, py, sample_index, bounce_axis(bounce, SLOT_BSDF_U), uni.seed_mix);
+  let bv = sample_value(px, py, sample_index, bounce_axis(bounce, SLOT_BSDF_V), uni.seed_mix);
+  let scatter = bsdf_sample(material_kind, material_spectrum, prim_vec(hit.prim, 1u).z,
+    bsdf_context, u_lobe, vec2f(bu, bv));
+  if (!scatter.valid) {
+    if (tracing) { trace_event_absorbed(bounce); }
+    return;
+  }
+  let next_direction = scatter.direction;
+  var next_throughput = throughput * bsdf_sample_weight(scatter);
+  let next_prev_delta = scatter.kind == BSDF_DELTA;
+  let next_prev_pdf = scatter.pdf; // zero for atomic events
+  if (tracing) {
+    if (scatter.kind == BSDF_CONTINUOUS) {
+      trace_event_continuous(bounce, scatter.direction, scatter.pdf);
     } else {
-      next_throughput = throughput * tint * (1.0 / (eta_rel * eta_rel));
-      next_direction = refract_direction(wo, n, cos_i, eta_rel);
-      if (tracing) { trace_event_delta(bounce, next_direction, TRACE_LOBE_TRANSMIT, u_lobe, f_r); }
+      trace_event_delta(bounce, scatter.direction, scatter.lobe, scatter.u_lobe, scatter.fresnel_f);
     }
-    next_prev_delta = true;
-    next_prev_pdf = 0.0;
   }
   if (tracing) { trace_throughput(bounce, next_throughput); }
 

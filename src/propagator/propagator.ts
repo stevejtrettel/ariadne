@@ -28,7 +28,7 @@ export interface Connection {
   /** Segment length (parameter length of the connecting segment). */
   readonly distance: number;
   /**
-   * The measure-conversion Jacobian |dω/dA⊥|: converts a density per unit
+   * The measure-conversion Jacobian |dA/dω|: converts a density per unit
    * area at the target into a density per unit solid angle at the source,
    * pdf_ω = pdf_A · areaToSolidAngle(cosθ), where cosθ is the (positive)
    * cosine between the target's normal and the arriving segment. The

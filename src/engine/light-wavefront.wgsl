@@ -3,8 +3,11 @@
 // bounce kernel per depth (intersect, connect-to-camera with visibility ray
 // and film splat, BSDF-sample, roulette, append), then the per-wave resolve.
 // Structural twin of src/reference/light-tracer.ts, in the same decision
-// order. No NEE, no MIS, and (design/09 Boundaries) no light-path
-// microscope: these kernels write no trace.
+// order. No NEE, no MIS. The light-path microscope design/09 deferred was
+// built under the design/07 amendment: the raygen and bounce kernels write
+// light_trace_* records (light-trace.wgsl) guarded by trace_active; the
+// guarded writes change no splat arithmetic (experiment 009 part E: the
+// light twin bridge byte-identical with them present).
 //
 // The film splat plane is the P7-chosen idiom (experiment 009 part B):
 // fixed-point u32 atomicAdd at quantum scale 2¹⁶ — hardware add, no retry,
@@ -213,6 +216,8 @@ fn light_bounce_main(@builtin(global_invocation_id) gid: vec3u) {
 
   let header0 = prim_vec(hit.prim, 0u);
   let material_kind = header0.y;
+  let material_spectrum = eval_spectrum4(u32(header0.z), u32(header0.w), lambdas);
+  let bsdf_context = BsdfContext(wo, hit.normal, TRANSPORT_POWER);
 
   // --- Connect to the camera. Delta vertices cannot connect; Lambertian's
   // evaluate() requires both cosines positive — the same two checks. The
@@ -232,11 +237,12 @@ fn light_bounce_main(@builtin(global_invocation_id) gid: vec3u) {
         if (occluded(origin, uni.camera_position, NO_IGNORE)) {
           conn_status = LIGHT_CONN_OCCLUDED;
         } else {
-          let f = eval_spectrum4(u32(header0.z), u32(header0.w), lambdas) * (1.0 / PI);
-          let g = (conn_cos_v * conn.importance) / (conn.distance * conn.distance);
-          film_splat_fixed(conn_pixel, lambdas, throughput * f * (g * inv_pdf_sum));
+          let evaluation = bsdf_evaluate(material_kind, material_spectrum, bsdf_context, conn.to_camera);
+          let scattering_density = evaluation.scattering_density;
+          let g = conn.importance / (conn.distance * conn.distance);
+          film_splat_fixed(conn_pixel, lambdas, throughput * scattering_density * (g * inv_pdf_sum));
           conn_status = LIGHT_CONN_DEPOSITED;
-          conn_contribution = throughput * f * g; // pre-λ-division, for the record
+          conn_contribution = throughput * scattering_density * g; // pre-λ-division, for the record
         }
       } else {
         conn_status = LIGHT_CONN_COS_NEGATIVE;
@@ -259,75 +265,22 @@ fn light_bounce_main(@builtin(global_invocation_id) gid: vec3u) {
   if (bounce + 1u >= uni.max_depth) {
     return;
   }
-  var next_direction: vec3f;
-  var next_throughput: vec4f;
-  if (material_kind == MATERIAL_LAMBERTIAN) {
-    if (dot(wo, hit.normal) <= 0.0) {
-      if (tracing) {
-        light_trace_event_absorbed(bounce);
-      }
-      return; // back face: the CPU twin's sample() returns null
-    }
-    let bu = sample_value(px, py, sample_index, bounce_axis(bounce, SLOT_BSDF_U), uni.seed_mix);
-    let bv = sample_value(px, py, sample_index, bounce_axis(bounce, SLOT_BSDF_V), uni.seed_mix);
-    next_direction = lambertian_sample_direction(hit.normal, bu, bv);
-    let cos_theta = dot(next_direction, hit.normal);
-    if (cos_theta <= 0.0) {
-      if (tracing) {
-        light_trace_event_absorbed(bounce);
-      }
-      return;
-    }
-    let f = eval_spectrum4(u32(header0.z), u32(header0.w), lambdas) * (1.0 / PI);
-    next_throughput = throughput * f * (cos_theta / lambertian_pdf(cos_theta));
-    if (tracing) {
-      light_trace_event_continuous(bounce, next_direction, lambertian_pdf(cos_theta));
-    }
-  } else if (material_kind == MATERIAL_MIRROR) {
-    if (dot(wo, hit.normal) <= 0.0) {
-      if (tracing) {
-        light_trace_event_absorbed(bounce);
-      }
-      return;
-    }
-    next_throughput = throughput * eval_spectrum4(u32(header0.z), u32(header0.w), lambdas);
-    next_direction = reflect_about(wo, hit.normal);
-    if (tracing) {
-      light_trace_event_delta(bounce, next_direction, LIGHT_LOBE_MIRROR, 0.0, 0.0);
-    }
-  } else {
-    // Dielectric. Light paths ride the radiance-mode 1/η² unchanged: every
-    // connectable vertex sits outside the closed sphere, so the factor has
-    // telescoped to 1 by connection time (design/09, Boundaries).
-    let cos_o = dot(wo, hit.normal);
-    if (cos_o == 0.0) {
-      if (tracing) {
-        light_trace_event_absorbed(bounce);
-      }
-      return;
-    }
-    let u_lobe = sample_value(px, py, sample_index, bounce_axis(bounce, SLOT_BSDF_LOBE), uni.seed_mix);
-    var n = hit.normal;
-    var eta_rel = prim_vec(hit.prim, 1u).z;
-    if (cos_o < 0.0) {
-      n = -n;
-      eta_rel = 1.0 / eta_rel;
-    }
-    let cos_i = abs(cos_o);
-    let f_r = fresnel_dielectric(cos_i, eta_rel);
-    let tint = eval_spectrum4(u32(header0.z), u32(header0.w), lambdas);
-    if (u_lobe < f_r) {
-      next_throughput = throughput * tint;
-      next_direction = reflect_about(wo, n);
-      if (tracing) {
-        light_trace_event_delta(bounce, next_direction, LIGHT_LOBE_REFLECT, u_lobe, f_r);
-      }
+  let u_lobe = sample_value(px, py, sample_index, bounce_axis(bounce, SLOT_BSDF_LOBE), uni.seed_mix);
+  let bu = sample_value(px, py, sample_index, bounce_axis(bounce, SLOT_BSDF_U), uni.seed_mix);
+  let bv = sample_value(px, py, sample_index, bounce_axis(bounce, SLOT_BSDF_V), uni.seed_mix);
+  let scatter = bsdf_sample(material_kind, material_spectrum, prim_vec(hit.prim, 1u).z,
+    bsdf_context, u_lobe, vec2f(bu, bv));
+  if (!scatter.valid) {
+    if (tracing) { light_trace_event_absorbed(bounce); }
+    return;
+  }
+  let next_direction = scatter.direction;
+  var next_throughput = throughput * bsdf_sample_weight(scatter);
+  if (tracing) {
+    if (scatter.kind == BSDF_CONTINUOUS) {
+      light_trace_event_continuous(bounce, scatter.direction, scatter.pdf);
     } else {
-      next_throughput = throughput * tint * (1.0 / (eta_rel * eta_rel));
-      next_direction = refract_direction(wo, n, cos_i, eta_rel);
-      if (tracing) {
-        light_trace_event_delta(bounce, next_direction, LIGHT_LOBE_TRANSMIT, u_lobe, f_r);
-      }
+      light_trace_event_delta(bounce, scatter.direction, scatter.lobe, scatter.u_lobe, scatter.fresnel_f);
     }
   }
   if (tracing) {

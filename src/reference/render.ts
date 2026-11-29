@@ -28,6 +28,8 @@ export interface RenderOptions {
   readonly width: number;
   readonly height: number;
   readonly samplesPerPixel: number;
+  /** Maximum processed surface hits. NEE still runs at the final hit,
+   * with full weight because no BSDF continuation will be traced. */
   readonly maxDepth: number;
   readonly seed: number;
 }

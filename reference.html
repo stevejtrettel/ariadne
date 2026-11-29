@@ -107,7 +107,7 @@
     </style>
   </head>
   <body>
-    <h1>Ariadne — CPU/GPU Twins (reference vs R0 megakernel)</h1>
+    <h1>Ariadne — CPU/GPU Twins (reference vs GPU engine)</h1>
     <div id="controls">
       <select id="scene">
         <option value="cornell">Cornell box (spheres)</option>
@@ -135,7 +135,8 @@
       </div>
       <div class="pane">
         <span
-          >GPU engine R0 (f32) — <span id="gpu-status" class="status">acquiring device…</span></span
+          >GPU engine (f32, chosen above) —
+          <span id="gpu-status" class="status">acquiring device…</span></span
         >
         <canvas id="gpu-view" width="256" height="256"></canvas>
       </div>

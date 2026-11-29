@@ -18,6 +18,7 @@
 // color. Throughput and pdfs stay separate throughout (the standing
 // invariant); delta events are categorical, never given densities.
 
+import { bsdfSampleWeight } from '../materials';
 import { sampleQuadArea } from '../endpoints/quad-light';
 import type { GeometryHit, Ray } from '../geometry/primitives';
 import { intersect, intersectTriangle, quadArea } from '../geometry/primitives';
@@ -158,6 +159,7 @@ export function tracePath(
     // --- Emissive hit: MIS against the light-sampling strategy that could
     // have produced this direction from the previous vertex.
     const wo = negate(ray.direction);
+    const context = { wo, normal: hit.normal, lambdas, transport: 'radiance' as const };
     const le = emitted(hit.primitive, hit.normal, wo, lambdas);
     if (maxSpectral4(le) > 0) {
       let weight = 1;
@@ -192,7 +194,7 @@ export function tracePath(
     const [connection] = propagator.connect(hit.position, lightSample.point);
     if (connection !== undefined) {
       const wi = connection.direction;
-      const evaluation = material.evaluate(wo, wi, hit.normal, lambdas);
+      const evaluation = material.evaluate(context, wi);
       const cosLight = dot(lightSample.normal, negate(connection.arrivalDirection));
       if (evaluation !== null && cosLight > 0) {
         const shadowOrigin = propagator.offsetOrigin(hit.position, hit.normal);
@@ -206,11 +208,12 @@ export function tracePath(
           );
           // Measure conversion, area → solid angle at the shading point.
           const pdfSolidAngle = lightSample.pdfArea * connection.areaToSolidAngle(cosLight);
-          const weight = powerHeuristic(pdfSolidAngle, evaluation.pdf);
-          const cosSurface = dot(wi, hit.normal);
+          // At the depth cap no BSDF continuation can reach the emitter.
+          // NEE is the sole active strategy for this connection.
+          const weight = bounce + 1 < maxDepth ? powerHeuristic(pdfSolidAngle, evaluation.pdf) : 1;
           const contribution = scaleSpectral4(
-            mulSpectral4(mulSpectral4(throughput, evaluation.f), le2),
-            (weight * cosSurface) / pdfSolidAngle,
+            mulSpectral4(mulSpectral4(throughput, evaluation.scatteringDensity), le2),
+            weight / pdfSolidAngle,
           );
           radiance = addSpectral(radiance, contribution);
           observer?.nee?.({
@@ -251,9 +254,7 @@ export function tracePath(
     // decision (the dielectric accepts back-face arrivals); the lobe axis is
     // consumed for every material, used only by multi-lobe ones.
     const bsdfSample = material.sample(
-      wo,
-      hit.normal,
-      lambdas,
+      context,
       stream.bsdfLobe(bounce),
       stream.bsdfDirection(bounce),
     );
@@ -263,12 +264,8 @@ export function tracePath(
       pathEnded = true;
       break;
     }
+    throughput = mulSpectral4(throughput, bsdfSampleWeight(bsdfSample));
     if (bsdfSample.kind === 'continuous') {
-      const cosTheta = dot(bsdfSample.direction, hit.normal);
-      throughput = mulSpectral4(
-        throughput,
-        scaleSpectral4(bsdfSample.f, cosTheta / bsdfSample.pdf),
-      );
       prevWasDelta = false;
       prevBsdfPdf = bsdfSample.pdf;
       observer?.event?.({
@@ -277,7 +274,6 @@ export function tracePath(
         pdfSolidAngle: bsdfSample.pdf,
       });
     } else {
-      throughput = mulSpectral4(throughput, bsdfSample.weight);
       prevWasDelta = true;
       prevBsdfPdf = 0;
       observer?.event?.({

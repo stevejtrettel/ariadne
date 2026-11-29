@@ -2,74 +2,75 @@
 // mirror (the delta-marking test), and the smooth dielectric (the interface's
 // third occupant — the lobe decision's first consumer). The invariants live
 // in the types: a sampled event is categorically 'continuous' (density with
-// solid-angle measure, f and pdf kept separate) or 'delta' (no fictional
-// density — a weight and a flag). See docs/overview/03, design/05, and
-// docs/references/materials.md for the dielectric's prior art.
+// solid-angle measure, scattering density and pdf kept separate) or 'delta'
+// (scattering mass and sampling probability, no fictional angular density).
+// See design/11 and docs/references/materials.md for the dielectric's derivation.
 
 import type { Spectral4, Spectrum } from '../spectral';
 import { evalSpectral4, scaleSpectral4 } from '../spectral';
 import type { Vec3 } from '../geometry/vec';
 import { add, dot, negate, orthonormalBasis, reflect, scale } from '../geometry/vec';
 
+/** The operation being estimated, not the geometric direction of a ray.
+ * See design/11 for the single-interface derivation. */
+export type Transport = 'radiance' | 'power';
+
+export interface BsdfContext {
+  /** Direction toward the previous vertex, pointing away from the surface. */
+  readonly wo: Vec3;
+  readonly normal: Vec3;
+  readonly lambdas: readonly [number, number, number, number];
+  readonly transport: Transport;
+}
+
 export type BsdfSample =
   | {
       readonly kind: 'continuous';
       readonly direction: Vec3;
-      /** BSDF value f(wo, wi) per lane, sr⁻¹. */
-      readonly f: Spectral4;
-      /** Density of `direction` in solid-angle measure, sr⁻¹. */
+      /** k = f * abs(n·direction), relative to solid angle, per lane.
+       * The cosine is already included. */
+      readonly scatteringDensity: Spectral4;
+      /** Full sampling density in solid-angle measure, sr⁻¹. */
       readonly pdf: number;
     }
   | {
       readonly kind: 'delta';
       readonly direction: Vec3;
-      /** The full throughput factor of the delta interaction (f·cos collapsed
-       * with the delta — dimensionless), per lane. */
-      readonly weight: Spectral4;
-      /** Which delta lobe fired — diagnostic identity for the path
-       * transcript (design/07); no arithmetic consumes it. */
+      /** Mass of the scattering operation at this atomic direction, per lane. */
+      readonly scatteringMass: Spectral4;
+      /** Full sampling probability of this atom (not a solid-angle density). */
+      readonly probability: number;
+      /** Diagnostic branch identity, separate from the outcome probability. */
       readonly lobe: 'mirror' | 'reflect' | 'transmit';
-      /** The lobe-selection comparands, when a stochastic lobe choice was
-       * made (the dielectric's u < F): the exact values compared. Null for
-       * single-lobe materials. */
       readonly uLobe: number | null;
       readonly fresnelF: number | null;
     };
 
+/** dK/dP at the sampled outcome. No extra cosine applies to either case. */
+export function bsdfSampleWeight(sample: BsdfSample): Spectral4 {
+  return sample.kind === 'continuous'
+    ? scaleSpectral4(sample.scatteringDensity, 1 / sample.pdf)
+    : scaleSpectral4(sample.scatteringMass, 1 / sample.probability);
+}
+
 export interface BsdfEvaluation {
+  /** Conventional continuous BSDF value, without the cosine. */
   readonly f: Spectral4;
-  /** Density that `sample` would have produced wi with, solid-angle measure —
-   * the quantity MIS needs from the other strategy's point of view. */
+  /** k = f * abs(n·wi), the continuous scattering density. */
+  readonly scatteringDensity: Spectral4;
+  /** Full density with which sample would produce wi, relative to solid angle. */
   readonly pdf: number;
 }
 
 export interface Material {
-  /** The delta mark at type level (design/07 amendment): true when every
-   * lobe is delta, i.e. the material cannot be connected to (evaluate is
-   * categorically null). Lets connection strategies gate before computing
-   * a connection, mirroring the GPU's material-kind check. */
+  /** True when all scattering is atomic. */
   readonly delta: boolean;
-  /** Sample an outgoing direction. wo points away from the surface; materials
-   * decide their own sidedness (the dielectric accepts arrivals from either
-   * side). `uLobe` is the lobe-selection sample (the `BsdfLobe` axis of
-   * design/01, consumed here for the first time); single-lobe materials
-   * ignore it. Returns null for absorbed/invalid configurations. */
-  sample(
-    wo: Vec3,
-    normal: Vec3,
-    lambdas: readonly [number, number, number, number],
-    uLobe: number,
-    u: readonly [number, number],
-  ): BsdfSample | null;
-  /** Evaluate f and pdf for a given wi (light sampling needs this). Null for
-   * delta materials — a delta BSDF cannot be evaluated, only sampled, and the
-   * type says so instead of returning a fictional density. */
-  evaluate(
-    wo: Vec3,
-    wi: Vec3,
-    normal: Vec3,
-    lambdas: readonly [number, number, number, number],
-  ): BsdfEvaluation | null;
+  /** Sample a continuation in the specified operation. Materials own
+   * sidedness. Null is a termination outcome, never implicit conditioning. */
+  sample(context: BsdfContext, uLobe: number, u: readonly [number, number]): BsdfSample | null;
+  /** Evaluate the continuous part only. Atomic masses are reported by sample;
+   * null here does not mean that an atomic scattering measure is zero. */
+  evaluate(context: BsdfContext, wi: Vec3): BsdfEvaluation | null;
 }
 
 /** Lambertian: f = ρ/π, cosine-weighted sampling, pdf = cosθ/π. */
@@ -77,13 +78,8 @@ export class Lambertian implements Material {
   readonly delta = false;
   constructor(readonly albedo: Spectrum) {}
 
-  sample(
-    wo: Vec3,
-    normal: Vec3,
-    lambdas: readonly [number, number, number, number],
-    _uLobe: number,
-    u: readonly [number, number],
-  ): BsdfSample | null {
+  sample(context: BsdfContext, _uLobe: number, u: readonly [number, number]): BsdfSample | null {
+    const { wo, normal } = context;
     if (dot(wo, normal) <= 0) return null;
     // Cosine-weighted hemisphere sample via the polar map:
     // r = √u₁, φ = 2πu₂ — pdf = cosθ/π.
@@ -94,27 +90,22 @@ export class Lambertian implements Material {
       add(scale(t, r * Math.cos(phi)), scale(b, r * Math.sin(phi))),
       scale(normal, Math.sqrt(Math.max(0, 1 - u[0]))),
     );
-    const cosTheta = dot(direction, normal);
-    if (cosTheta <= 0) return null;
-    const rho = evalSpectral4(this.albedo, lambdas);
+    const evaluation = this.evaluate(context, direction);
+    if (evaluation === null) return null;
     return {
       kind: 'continuous',
       direction,
-      f: [rho[0] / Math.PI, rho[1] / Math.PI, rho[2] / Math.PI, rho[3] / Math.PI],
-      pdf: cosTheta / Math.PI,
+      scatteringDensity: evaluation.scatteringDensity,
+      pdf: evaluation.pdf,
     };
   }
 
-  evaluate(
-    wo: Vec3,
-    wi: Vec3,
-    normal: Vec3,
-    lambdas: readonly [number, number, number, number],
-  ): BsdfEvaluation | null {
+  evaluate({ wo, normal, lambdas }: BsdfContext, wi: Vec3): BsdfEvaluation | null {
     if (dot(wo, normal) <= 0 || dot(wi, normal) <= 0) return null;
-    const rho = evalSpectral4(this.albedo, lambdas);
+    const f = scaleSpectral4(evalSpectral4(this.albedo, lambdas), 1 / Math.PI);
     return {
-      f: [rho[0] / Math.PI, rho[1] / Math.PI, rho[2] / Math.PI, rho[3] / Math.PI],
+      f,
+      scatteringDensity: scaleSpectral4(f, dot(wi, normal)),
       pdf: dot(wi, normal) / Math.PI,
     };
   }
@@ -125,16 +116,13 @@ export class Mirror implements Material {
   readonly delta = true;
   constructor(readonly reflectance: Spectrum) {}
 
-  sample(
-    wo: Vec3,
-    normal: Vec3,
-    lambdas: readonly [number, number, number, number],
-  ): BsdfSample | null {
+  sample({ wo, normal, lambdas }: BsdfContext): BsdfSample | null {
     if (dot(wo, normal) <= 0) return null;
     return {
       kind: 'delta',
       direction: reflect(wo, normal),
-      weight: evalSpectral4(this.reflectance, lambdas),
+      scatteringMass: evalSpectral4(this.reflectance, lambdas),
+      probability: 1,
       lobe: 'mirror',
       uLobe: null,
       fresnelF: null,
@@ -151,6 +139,8 @@ export class Mirror implements Material {
  * total internal reflection. (pbrt-v4, "Specular Reflection and
  * Transmission" — docs/references/materials.md.) */
 export function fresnelDielectric(cosThetaI: number, etaRel: number): number {
+  // No optical boundary. Avoid a roundoff reflection that uLobe = 0 could select.
+  if (etaRel === 1) return 0;
   const sin2T = (1 - cosThetaI * cosThetaI) / (etaRel * etaRel);
   if (sin2T >= 1) return 1;
   const cosT = Math.sqrt(1 - sin2T);
@@ -163,23 +153,16 @@ export function fresnelDielectric(cosThetaI: number, etaRel: number): number {
  * (dot(wo, n) = cosThetaI ≥ 0); caller guarantees no total internal
  * reflection. */
 export function refractDirection(wo: Vec3, n: Vec3, cosThetaI: number, etaRel: number): Vec3 {
+  if (etaRel === 1) return negate(wo);
   const sin2T = (1 - cosThetaI * cosThetaI) / (etaRel * etaRel);
   const cosT = Math.sqrt(Math.max(0, 1 - sin2T));
   return add(scale(negate(wo), 1 / etaRel), scale(n, cosThetaI / etaRel - cosT));
 }
 
-/**
- * Smooth dielectric (non-dispersive): reflection with probability F,
- * transmission with 1−F — after which the Fresnel factor cancels in each
- * lobe's weight, so "the Fresnel factor manifests in the relative proportion
- * of reflected and transmitted rays" (pbrt-v4). Both lobes are delta events;
- * total internal reflection falls out as F = 1. Transmission carries the
- * radiance-transport factor 1/η_rel² (pbrt's TransportMode::Radiance), which
- * cancels exactly over closed enter/exit pairs — the only case our scenes
- * produce; the roulette-variance etaScale accumulator is deferred (design/05,
- * reserved-lane note). Non-dispersive: one η for all lanes, so the geometry
- * stays wavelength-shared and design/04's collapse seam never fires.
- */
+/** Smooth, non-dispersive dielectric. Snell and Fresnel determine the same
+ * directions and branch probabilities in both operations. Transmission mass
+ * is tint*(1-F)/etaWalk² for radiance, tint*(1-F) for power (design/11).
+ * etaWalk = n_next/n_previous along the constructed walk. */
 export class Dielectric implements Material {
   readonly delta = true;
   constructor(
@@ -189,12 +172,7 @@ export class Dielectric implements Material {
     readonly tint: Spectrum,
   ) {}
 
-  sample(
-    wo: Vec3,
-    normal: Vec3,
-    lambdas: readonly [number, number, number, number],
-    uLobe: number,
-  ): BsdfSample | null {
+  sample({ wo, normal, lambdas, transport }: BsdfContext, uLobe: number): BsdfSample | null {
     const cosO = dot(wo, normal);
     if (cosO === 0) return null;
     const entering = cosO > 0;
@@ -207,7 +185,8 @@ export class Dielectric implements Material {
       return {
         kind: 'delta',
         direction: reflect(wo, n),
-        weight: tint,
+        scatteringMass: scaleSpectral4(tint, F),
+        probability: F,
         lobe: 'reflect',
         uLobe,
         fresnelF: F,
@@ -216,7 +195,11 @@ export class Dielectric implements Material {
     return {
       kind: 'delta',
       direction: refractDirection(wo, n, cosI, etaRel),
-      weight: scaleSpectral4(tint, 1 / (etaRel * etaRel)),
+      scatteringMass: scaleSpectral4(
+        tint,
+        transport === 'radiance' ? (1 - F) / (etaRel * etaRel) : 1 - F,
+      ),
+      probability: 1 - F,
       lobe: 'transmit',
       uLobe,
       fresnelF: F,

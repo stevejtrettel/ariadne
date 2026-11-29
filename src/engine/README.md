@@ -54,8 +54,9 @@ flag.
   u32 idiom (experiment 009: bit-reproducible, flat under contention);
   `resolve_splats` drains it into the float film once per wave, bounding
   overflow. The camera side of a splat is `camera_connect`
-  (endpoints.wgsl, parity-gated). No light-path microscope — a design/09
-  named deferral.
+  (endpoints.wgsl, parity-gated). The light-path microscope, a design/09
+  named deferral, was since built under the design/07 amendment: guarded
+  trace writes in these kernels, layout below (`light-trace-layout.ts`).
 - `render-shared.ts` + `scene-common.wgsl` — shared host plumbing and the
   kernel-side scene layer (uniforms, packed-scene decode, film).
 - `trace-layout.ts` + `trace.wgsl` — the path microscope's dump (design/07):

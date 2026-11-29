@@ -35,7 +35,10 @@ Contents:
 - `07-path-microscope.md` — the single-path replay instrument and the fork
   protocol (implemented 2026-07-17; both named targets dissected in
   experiment 007 — one shared mechanism, the ORIGIN_EPSILON comparand).
-  Completed milestone 1's replay checklist item.
+  Completed milestone 1's replay checklist item. Amended 2026-07-18 for its
+  second occupant: light paths and the shared path-record vocabulary
+  (subpath + kind-tagged connections), under which the light microscope was
+  built (experiment 009 part E).
 - `08-robust-offsets.md` — retiring ORIGIN_EPSILON (Accepted, implemented
   2026-07-17/18): stable reprojecting sphere intersection, barycentric quad
   hit points, R2 reconstruction-by-re-intersection, the scale-invariant
@@ -54,4 +57,17 @@ Contents:
   `src/` (domain modules / reference / engine / probes, defined by admission
   tests), the precision policy (f64 oracle, f32-specified decision inputs), the
   three strengths of twin, and the verification tiers. Part 2 (path-level
-  bridge semantics) deferred until GPU paths exist.
+  bridge semantics — the fork protocol) written 2026-07-17 from the
+  implemented protocol, after experiment 007's dissections.
+- `10-measures-and-mis.md` — **Partially implemented** (2026-10-03):
+  the scattering/sampling contract separates continuous coefficients from
+  atomic masses and sampling probabilities. Existing materials use this
+  contract on CPU and GPU; composition checks include a test-only mixture.
+  Final-bounce NEE weighting is corrected. General mixture composition,
+  measure brands, and configurable MIS remain proposals. The segment-rule
+  and offset-storage proposals are withdrawn.
+- `11-single-interface-transport.md` — **Implemented for existing materials** (2026-10-03): derives camera radiance and light-packet power
+  weights from Snell's law and power conservation. Single-interface CPU
+  tests verify the corrected light-tracer transmission factor without
+  enter/exit cancellation, with GPU material and path comparisons. Specifies the transport convention and atomic
+  masses required by design/10, and states the limited role of adjoint duality.

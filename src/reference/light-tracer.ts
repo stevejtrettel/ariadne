@@ -6,7 +6,7 @@
 // (orthogonal to the twin bridge's two implementations of one estimator).
 //
 // Estimator (design/09's derivation, cross-checked against Mitsuba's
-// perspective sensor): a vertex v with radiance-carrying throughput β splats
+// perspective sensor): a vertex v with sampled-power weight β splats
 //
 //     β · f_s(v; ω_in → ω_cam) · cosθ_v · V(v, camera)
 //       · fl² / (A_film · d² · cos³θ)
@@ -18,12 +18,12 @@
 // job — so the mirror sphere and the view through the glass are
 // expected-black, PT's caustic weakness mirrored.
 //
-// Transport-mode note (design/09, Boundaries): the dielectric's
-// radiance-mode 1/η² rides along on light paths through the glass, but every
-// connectable vertex sits outside the closed sphere, so the factor has
-// telescoped to 1 by connection time. Reusing the materials unchanged is
-// exact, not approximate.
+// Transport convention (design/11): this walk requests forward power from
+// the shared material calculation. At clear-glass transmission, scattering
+// mass and sampling probability are both 1-F; their ratio is 1. The camera
+// walk instead requests the radiance operation with its angular Jacobian.
 
+import { bsdfSampleWeight } from '../materials';
 import type { CameraConnection } from '../endpoints/camera';
 import { PinholeCamera } from '../endpoints/camera';
 import { sampleQuadArea } from '../endpoints/quad-light';
@@ -238,6 +238,7 @@ export function traceLightPath(
       break; // open sky: the light path leaves the scene
     }
     const wo = negate(ray.direction); // toward the previous vertex
+    const context = { wo, normal: hit.normal, lambdas, transport: 'power' as const };
     if (obs) {
       obs.hooks.hit?.({
         prim: scene.primitives.indexOf(hit.primitive),
@@ -259,12 +260,7 @@ export function traceLightPath(
     const canConnect = !hit.primitive.material.delta && dot(wo, hit.normal) > 0;
     const connection = camera.connect(hit.position, width, height);
     if (connection !== null) {
-      const evaluation = hit.primitive.material.evaluate(
-        wo,
-        connection.toCamera,
-        hit.normal,
-        lambdas,
-      );
+      const evaluation = hit.primitive.material.evaluate(context, connection.toCamera);
       let cosV = 0;
       let occluded: boolean | null = null;
       let contribution: Spectral4 | null = null;
@@ -274,8 +270,8 @@ export function traceLightPath(
         const blocked = !visibleToCamera(scene, origin, camera.position);
         occluded = blocked;
         if (!blocked) {
-          const g = (cosV * connection.importance) / (connection.distance * connection.distance);
-          contribution = scaleSpectral4(mulSpectral4(throughput, evaluation.f), g);
+          const g = connection.importance / (connection.distance * connection.distance);
+          contribution = scaleSpectral4(mulSpectral4(throughput, evaluation.scatteringDensity), g);
           splats.push({
             pixelX: connection.pixelX,
             pixelY: connection.pixelY,
@@ -297,9 +293,7 @@ export function traceLightPath(
     // symmetry design/09 leans on. (The NEE slots idle; light paths sample
     // no lights.)
     const bsdfSample = hit.primitive.material.sample(
-      wo,
-      hit.normal,
-      lambdas,
+      context,
       stream.bsdfLobe(bounce),
       stream.bsdfDirection(bounce),
     );
@@ -308,19 +302,14 @@ export function traceLightPath(
       terminal = 'absorbed';
       break;
     }
+    throughput = mulSpectral4(throughput, bsdfSampleWeight(bsdfSample));
     if (bsdfSample.kind === 'continuous') {
-      const cosTheta = dot(bsdfSample.direction, hit.normal);
-      throughput = mulSpectral4(
-        throughput,
-        scaleSpectral4(bsdfSample.f, cosTheta / bsdfSample.pdf),
-      );
       obs?.hooks.event?.({
         kind: 'continuous',
         wi: bsdfSample.direction,
         pdfSolidAngle: bsdfSample.pdf,
       });
     } else {
-      throughput = mulSpectral4(throughput, bsdfSample.weight);
       obs?.hooks.event?.({
         kind: 'delta',
         wi: bsdfSample.direction,

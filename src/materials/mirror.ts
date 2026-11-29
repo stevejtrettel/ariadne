@@ -15,7 +15,15 @@ import {
   vec3,
   type Vec3,
 } from '../geometry/vec';
-import { fresnelDielectric, refractDirection } from './bsdf';
+import {
+  Lambertian,
+  Mirror,
+  Dielectric,
+  bsdfSampleWeight,
+  fresnelDielectric,
+  refractDirection,
+  type Material,
+} from './bsdf';
 
 function hashedUnit(i: number, salt: number): Vec3 {
   const [a, b] = pcg4d(i, salt, 0x1357, 0x2468);
@@ -35,6 +43,95 @@ function cosineSampleDirection(normal: Vec3, u1: number, u2: number): Vec3 {
     add(scale(t, r * Math.cos(phi)), scale(b, r * Math.sin(phi))),
     scale(normal, Math.sqrt(Math.max(0, 1 - u1))),
   );
+}
+
+// Exercise the public contract, not just its scalar building blocks. Inputs
+// are rounded before computing CPU expectations so both twins see the same
+// directions, including rejection, index matching, reflection and TIR.
+function materialContractCase(): MirrorSuite['cases'][number] {
+  const inputs: number[] = [];
+  const expected: number[] = [];
+  const spectrum = { at: (lambda: number) => lambda / 4 };
+  const lambdas = [1, 2, 3, 4] as const;
+  for (const eta of [1, 1.5]) {
+    const materials: Material[] = [
+      new Lambertian(spectrum),
+      new Mirror(spectrum),
+      new Dielectric(eta, spectrum),
+    ];
+    for (const [kind, material] of materials.entries()) {
+      for (const [mode, transport] of (['radiance', 'power'] as const).entries()) {
+        for (const cosine of [1, 0.8, 0.6, 0, -0.6, -0.8, -1]) {
+          for (const uLobe of [0, 0.5, Math.fround(0.999)]) {
+            const wo = vec3(Math.fround(Math.sqrt(1 - cosine ** 2)), 0, Math.fround(cosine));
+            const context = { wo, normal: vec3(0, 0, 1), lambdas, transport };
+            inputs.push(kind, mode, eta, uLobe, wo.x, wo.y, wo.z, 0.25, 0, 0, 1, 0.375);
+            const sample = material.sample(context, uLobe, [0.25, 0.375]);
+            if (!sample) {
+              expected.push(...new Array<number>(32).fill(0));
+              continue;
+            }
+            const continuous = sample.kind === 'continuous';
+            const lobe = continuous ? 0 : { mirror: 1, reflect: 2, transmit: 3 }[sample.lobe];
+            const evaluation = material.evaluate(context, sample.direction);
+            expected.push(
+              sample.direction.x,
+              sample.direction.y,
+              sample.direction.z,
+              0,
+              ...(continuous ? sample.scatteringDensity : [0, 0, 0, 0]),
+              ...(!continuous ? sample.scatteringMass : [0, 0, 0, 0]),
+              continuous ? sample.pdf : 0,
+              !continuous ? sample.probability : 0,
+              continuous ? 0 : 1,
+              lobe,
+              ...bsdfSampleWeight(sample),
+              !continuous ? (sample.uLobe ?? 0) : 0,
+              !continuous ? (sample.fresnelF ?? 0) : 0,
+              1,
+              0,
+              ...(evaluation?.scatteringDensity ?? [0, 0, 0, 0]),
+              evaluation?.pdf ?? 0,
+              evaluation ? 1 : 0,
+              0,
+              0,
+            );
+          }
+        }
+      }
+    }
+  }
+  return {
+    name: 'material sample/evaluate contract (both operations, both sides, TIR, matched indices)',
+    tier: 'relative',
+    tolerance: 1e-5,
+    inputStride: 3,
+    outputStride: 8,
+    inputs: new Float32Array(inputs),
+    expected: new Float64Array(expected),
+    wgslApply: `
+fn apply(in_base: u32, out_base: u32) {
+  let params = parity_in[in_base];
+  let w = parity_in[in_base + 1u];
+  let n = parity_in[in_base + 2u];
+  let context = BsdfContext(w.xyz, n.xyz, u32(params.y));
+  let spectrum = vec4f(0.25, 0.5, 0.75, 1.0);
+  let s = bsdf_sample(params.x, spectrum, params.z, context, params.w, vec2f(w.w, n.w));
+  if (!s.valid) {
+    for (var j = 0u; j < 8u; j++) { parity_out[out_base + j] = vec4f(0.0); }
+    return;
+  }
+  let e = bsdf_evaluate(params.x, spectrum, context, s.direction);
+  parity_out[out_base] = vec4f(s.direction, 0.0);
+  parity_out[out_base + 1u] = s.scattering_density;
+  parity_out[out_base + 2u] = s.scattering_mass;
+  parity_out[out_base + 3u] = vec4f(s.pdf, s.probability, f32(s.kind), f32(s.lobe));
+  parity_out[out_base + 4u] = bsdf_sample_weight(s);
+  parity_out[out_base + 5u] = vec4f(s.u_lobe, s.fresnel_f, 1.0, 0.0);
+  parity_out[out_base + 6u] = e.scattering_density;
+  parity_out[out_base + 7u] = vec4f(e.pdf, select(0.0, 1.0, e.valid), 0.0, 0.0);
+}`,
+  };
 }
 
 export function materialsMirrorSuite(materialsWgsl: string): MirrorSuite {
@@ -134,6 +231,7 @@ export function materialsMirrorSuite(materialsWgsl: string): MirrorSuite {
     id: 'PAR-materials',
     library: [materialsWgsl],
     cases: [
+      materialContractCase(),
       {
         name: 'orthonormal_basis (Duff, incl. poles)',
         tier: 'relative',

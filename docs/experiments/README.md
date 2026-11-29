@@ -107,5 +107,9 @@ Contents:
   scale miss (bridges 2e-7/2.4e-5/1.8e-4, every residual attributed — the
   new pixel-bin fork class; **GPU film bit-reproducible across runs**);
   complementarity demonstrated (crisp caustics at 24 waves vs PT's
-  firefly field; spheres black in LT as registered). Second-occupant
-  moment reached: accretion audit next, then the architecture doc.
+  firefly field; spheres black in LT as registered). Part E builds the
+  light microscope (design/07's amendment) and observes the bin fork it
+  predicted: CPU f64 film_x 77.99999845942266 floors to 77, its f32 rounding
+  78.0 floors to 78 (ulpGap 0 — the disagreement is in the floor, not the
+  value). Second-occupant moment reached: accretion audit next, then the
+  architecture doc.
