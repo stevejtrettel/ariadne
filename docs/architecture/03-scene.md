@@ -20,6 +20,15 @@ adjudication, verbatim: "The light field is a first rate concept, as
 is the measurement. But they are separate." Revised on purpose, per
 house rule.
 
+**Amended 2026-07-22 (owner adjudication; details in design/12 §5–§6):**
+§4's quarry clause ("the POC's `buildCornellBox`/`buildBallOnPlane`
+are the quarry, their computations copied with citation where
+verified") is **overruled**. The split is: the looked-up
+*measurements* in `data/` are data and are copied; the *code* that
+brings them into the system is never quarried — written fresh for
+this architecture, with the first attempt at most a labeled
+cross-check of values.
+
 **Scope rule, from the owner's words:** the scene's *representation and
 placement* are in scope. Authoring *machinery* — parsers, file formats,
 scene compilers, editors — is out of scope "for a long long time."

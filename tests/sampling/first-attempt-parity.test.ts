@@ -81,9 +81,15 @@ describe('first attempt gate: generator bit-identity', () => {
       for (const pixelY of pixels) {
         for (const sampleIndex of samples) {
           for (const seed of seeds) {
-            const key = { pixelX, pixelY, sampleIndex, seed };
-            const ours = new HashProvider(key);
-            const firstAttempt = new FirstAttemptHashProvider(key);
+            // Same four values, both vocabularies: our key says slot (the
+            // accurate reading, design/13 §3), the first attempt's says pixel.
+            const ours = new HashProvider({ slotX: pixelX, slotY: pixelY, sampleIndex, seed });
+            const firstAttempt = new FirstAttemptHashProvider({
+              pixelX,
+              pixelY,
+              sampleIndex,
+              seed,
+            });
             for (const axis of axes) {
               expect(Object.is(ours.value(axis), firstAttempt.value(axis))).toBe(true);
             }

@@ -1,4 +1,4 @@
-# executions/optimized/  (was engine/)
+# executions/optimized/ (was engine/)
 
 **Bucket:** Carry — the fast runtime · **Status:** Stage 5+
 

@@ -19,17 +19,34 @@ export interface LocalDir {
 }
 
 /**
- * What a shape reports at an intersection — the facts geometry states once, so
- * consumers apply policy and never re-derive them (doc 02 §5). No identity: the
- * scene assigns that (the aggregate stamps `primId` on the `Hit`).
+ * A location on a carrier, with the facts every consumer needs — whether the
+ * point was reached by a ray (a hit) or drawn by a sampler (an endpoint's
+ * position measure, doc 05 §2). One vocabulary for both arrivals: an NEE-sampled
+ * spot feeds the same frame/offset/evaluate path a hit does.
  */
-export interface SurfacePoint {
-  readonly t: number;
+export interface CarrierPoint {
   readonly position: Point;
-  /** Outward geometric normal, based at the position — NOT flipped toward the ray. */
-  readonly normal: Tangent;
-  /** The intersector's honest position-error bound — feeds `displace`. */
+  /** Outward geometric normal, based at the position — NOT flipped toward the
+   * ray. Null for a carrier that genuinely has none (a point, doc 02 §7:
+   * "frames optional — a flame has no normal") — honest absence, never a
+   * stand-in axis. The one consumer that needs it, the area↔solid-angle mint,
+   * converts a position *density*, and a normal-less carrier's position
+   * measure is an atom with no density: presence and need coincide. */
+  readonly normal: Tangent | null;
+  /** The producer's honest position-error bound — feeds `displace`. */
   readonly positionError: ErrorBound;
+}
+
+/**
+ * What a shape reports at an intersection — a `CarrierPoint` plus the two
+ * ray-relative facts. Geometry states them once, so consumers apply policy and
+ * never re-derive them (doc 02 §5). No identity: the scene assigns that (the
+ * aggregate stamps `primId` on the `Hit`).
+ */
+export interface SurfacePoint extends CarrierPoint {
+  readonly t: number;
+  /** A surface always has its outward normal — the narrowing is structural. */
+  readonly normal: Tangent;
   /** Did the ray arrive on the outward side of the surface? */
   readonly frontFace: boolean;
 }

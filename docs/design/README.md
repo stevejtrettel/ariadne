@@ -73,3 +73,32 @@ Contents:
   `definition` now, wide/compressed/stackless reserved-and-measured for
   `optimized`); traversal on bounded chords (the curved-space seam, free in
   the interface); and the gate = `=== linearAggregate`. Sources cited.
+- `12-scene.md` — **Proposed** (2026-07-22, Stage-2, after the scene
+  walkthrough; §2/§3 revised same day per owner review): the `Scene` value as
+  compiled output (the future compiler's target — verbose-but-clear, explicit
+  ids, no inference); the shape↔carrier↔role binding in three layers —
+  declared ONCE in the constructor's input ("this light sits on primitive k"
+  / nothing), LISTED in both directions in the value (the emitter's `carrier`
+  id and the `emitterOf` table are both plain fields, redundant by design),
+  VALIDATED coherent by an explicit checker; facts in the value, machinery
+  (the id-agreeing aggregate) beside it; corners written once so the sampled
+  light and the occluding surface are provably the same object; the census
+  Cornell box built fresh from `data/` (measurements copied, code never —
+  records the owner's amendment to doc 03 §4). Prior art interrogated
+  (pbrt-v4's both-directions presence adopted, its unchecked pointers not;
+  Mitsuba's authored-once-materialized-twice corroborates; Falcor's compiled
+  LightCollection).
+- `13-measurement.md` — **Proposed** (2026-07-22, Stage-3, after the
+  measurement walkthrough): the border principle (the measurement asks, the
+  estimator answers, the film remembers, the development displays) with the
+  eight-piece placement table; W_j factored as sensor × grid × filter;
+  filter importance sampling as the contract (weight-1 samples — PT shape
+  filter-invariant, box bit-parity kept, owned-pixel writes preserved,
+  negative lobes refused with trigger); filters as separable 1-D profile
+  measures with clipped inverse-CDF sampling (box + tent now, tent proves
+  the overlap seam); the `SensorSample` record ({film, lens, time},
+  additions-only); the `Contribution` quantum as the whole estimator↔film
+  interface; `Film<Cell>` with the XYZ cell first (spectral-histogram /
+  variance / AOV cells named); the slotX/slotY rename; the constant-field
+  sensor referee lands; the Stage-4 PT/LT-under-tent gate named as the
+  end-to-end seam proof.

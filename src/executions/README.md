@@ -2,20 +2,20 @@
 
 **Bucket:** Carry — the runtimes · **Status:** active
 
-Two runtimes that execute the *same* domain mathematics in two representations.
+Two runtimes that execute the _same_ domain mathematics in two representations.
 They do **not** contain the math — that lives in the domain modules (`geometry/`,
 `materials/`, `estimator/`, …) as f64 TypeScript with WGSL twins; the executions
-*orchestrate* it into a render (drivers, film, scheduling, packing).
+_orchestrate_ it into a render (drivers, film, scheduling, packing).
 
 They are distinguished by **purpose**, not by hardware — the hardware and
 precision are consequences of the purpose (doc 06 §3):
 
-- **`definition/`** — the authoritative, readable *executable definition*.
+- **`definition/`** — the authoritative, readable _executable definition_.
   Presumed right; the standard the other is checked against. Realized f64 / CPU /
-  direct *because* that serves readability and trust.
+  direct _because_ that serves readability and trust.
 - **`optimized/`** — the fast deliverable, built from device-stamped measured
   decisions, checked against `definition/`. Realized f32 / GPU / wavefront
-  *because* that serves speed.
+  _because_ that serves speed.
 
 The two **never import each other** (a lint-enforced DAG rule); they meet only
 through the comparators in `instruments/`, which run the twins on the same seeds

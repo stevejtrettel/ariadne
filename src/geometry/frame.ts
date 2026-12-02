@@ -4,7 +4,7 @@
 
 import type { Point, Tangent, Vec3 } from '../propagator';
 import type { LocalDir } from './geometry';
-import { add, dot, scale } from './vec';
+import { add, cross, dot, normalize, scale } from './vec';
 
 export interface Frame {
   /** Ambient based direction → local (z along the normal). */
@@ -29,16 +29,34 @@ function basis(n: Vec3): { tangent: Vec3; bitangent: Vec3 } {
   };
 }
 
-/** Build the surface frame at `origin` with unit outward `normal` (its z axis). */
-export function frameFromNormal(origin: Point, normal: Vec3): Frame {
-  const { tangent, bitangent } = basis(normal);
+function frameFromAxes(origin: Point, x: Vec3, y: Vec3, z: Vec3): Frame {
   return {
     toLocal(t: Tangent): LocalDir {
-      return { x: dot(t.dir, tangent), y: dot(t.dir, bitangent), z: dot(t.dir, normal) };
+      return { x: dot(t.dir, x), y: dot(t.dir, y), z: dot(t.dir, z) };
     },
     toAmbient(d: LocalDir): Tangent {
-      const dir = add(add(scale(tangent, d.x), scale(bitangent, d.y)), scale(normal, d.z));
+      const dir = add(add(scale(x, d.x), scale(y, d.y)), scale(z, d.z));
       return { base: origin, dir };
     },
   };
+}
+
+/** Build the surface frame at `origin` with unit outward `normal` (its z axis). */
+export function frameFromNormal(origin: Point, normal: Vec3): Frame {
+  const { tangent, bitangent } = basis(normal);
+  return frameFromAxes(origin, tangent, bitangent, normal);
+}
+
+/**
+ * An ORIENTED frame: z along `forward`, y toward `up` (Gram–Schmidt), x their
+ * right-handed cross. A surface frame's in-plane axes are arbitrary
+ * (frameFromNormal picks them for robustness); a sensor's are not — image
+ * orientation is authored, so the caller states which way is up. `up` must not
+ * be parallel to `forward`.
+ */
+export function frameFromForwardUp(origin: Point, forward: Vec3, up: Vec3): Frame {
+  const z = normalize(forward);
+  const x = normalize(cross(up, z));
+  const y = cross(z, x); // unit: z ⟂ x, both unit
+  return frameFromAxes(origin, x, y, z);
 }

@@ -17,7 +17,7 @@ import {
   bounceAxis,
 } from '../../src/sampling';
 
-const KEY = { pixelX: 3, pixelY: 5, sampleIndex: 11, seed: 42 };
+const KEY = { slotX: 3, slotY: 5, sampleIndex: 11, seed: 42 };
 
 describe('HashProvider', () => {
   it('is a pure function of its key: two instances agree', () => {

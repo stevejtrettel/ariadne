@@ -45,7 +45,7 @@ describe('verify: generator statistics', () => {
   it('is uniform across samples at a fixed axis (chi-square, 64 bins)', () => {
     for (const axis of [0, 7, bounceAxis(3, BounceSlot.BsdfU)]) {
       const values = collect(N, (i) =>
-        new HashProvider({ pixelX: 100, pixelY: 200, sampleIndex: i, seed: 42 }).value(axis),
+        new HashProvider({ slotX: 100, slotY: 200, sampleIndex: i, seed: 42 }).value(axis),
       );
       // 63 degrees of freedom: mean 63, sd ~11.2; 130 is ~6 sd — a real
       // defect, not noise, at this N.
@@ -56,8 +56,8 @@ describe('verify: generator statistics', () => {
   it('is uniform across pixels at a fixed axis', () => {
     const values = collect(N, (i) =>
       new HashProvider({
-        pixelX: i % 256,
-        pixelY: Math.floor(i / 256),
+        slotX: i % 256,
+        slotY: Math.floor(i / 256),
         sampleIndex: 0,
         seed: 42,
       }).value(2),
@@ -67,7 +67,7 @@ describe('verify: generator statistics', () => {
 
   it('has the moments of U[0,1)', () => {
     const values = collect(N, (i) =>
-      new HashProvider({ pixelX: 3, pixelY: 5, sampleIndex: i, seed: 7 }).value(0),
+      new HashProvider({ slotX: 3, slotY: 5, sampleIndex: i, seed: 7 }).value(0),
     );
     const mean = values.reduce((s, v) => s + v, 0) / N;
     const variance = values.reduce((s, v) => s + (v - mean) ** 2, 0) / N;
@@ -81,7 +81,7 @@ describe('verify: generator statistics', () => {
     const us: number[] = [];
     const vs: number[] = [];
     for (let i = 0; i < N; i++) {
-      const p = new HashProvider({ pixelX: 9, pixelY: 4, sampleIndex: i, seed: 3 });
+      const p = new HashProvider({ slotX: 9, slotY: 4, sampleIndex: i, seed: 3 });
       us.push(p.value(u));
       vs.push(p.value(v));
     }
@@ -91,10 +91,10 @@ describe('verify: generator statistics', () => {
 
   it('decorrelates seeds: two seeds give independent value streams', () => {
     const a = collect(N, (i) =>
-      new HashProvider({ pixelX: 1, pixelY: 2, sampleIndex: i, seed: 1000 }).value(0),
+      new HashProvider({ slotX: 1, slotY: 2, sampleIndex: i, seed: 1000 }).value(0),
     );
     const b = collect(N, (i) =>
-      new HashProvider({ pixelX: 1, pixelY: 2, sampleIndex: i, seed: 1001 }).value(0),
+      new HashProvider({ slotX: 1, slotY: 2, sampleIndex: i, seed: 1001 }).value(0),
     );
     expect(Math.abs(pearson(a, b))).toBeLessThan(0.02);
   });

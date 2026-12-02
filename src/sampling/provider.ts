@@ -15,10 +15,18 @@ import { pcg4d, u32ToUnitF32 } from './pcg4d';
  * The identity of one sample: everything the generator is allowed to depend
  * on. Nothing run-varying (time, frame count) may ever enter here — that is
  * what makes renders replayable and comparisons correlatable.
+ *
+ * `slotX`/`slotY` address a W×H grid of independent random streams — SLOT
+ * identity, not a film pixel (design/09 decision 2 made the reading exact: a
+ * light path owns a slot; its contribution lands wherever it lands; "pixel"
+ * means only the film cell, and only measurement/ says it — design/13 §3).
+ * For camera paths the slot coincides with the pixel by construction. The
+ * rename is name-only: the hash consumes values, so seed parity (doc 04 §6)
+ * is untouched.
  */
 export interface SampleKey {
-  readonly pixelX: number;
-  readonly pixelY: number;
+  readonly slotX: number;
+  readonly slotY: number;
   readonly sampleIndex: number;
   /** Render-wide seed; distinct seeds give independent realizations. */
   readonly seed: number;
@@ -30,7 +38,7 @@ export interface SampleProvider {
   value(axis: number): number;
 }
 
-/** The baseline generator: value = pcg4d(pixelX, pixelY, sampleIndex, axis ⊕ seedMix). */
+/** The baseline generator: value = pcg4d(slotX, slotY, sampleIndex, axis ⊕ seedMix). */
 export class HashProvider implements SampleProvider {
   private readonly key: SampleKey;
   private readonly seedMix: number;
@@ -44,8 +52,8 @@ export class HashProvider implements SampleProvider {
 
   value(axis: number): number {
     const [x] = pcg4d(
-      this.key.pixelX,
-      this.key.pixelY,
+      this.key.slotX,
+      this.key.slotY,
       this.key.sampleIndex,
       (axis ^ this.seedMix) >>> 0,
     );
